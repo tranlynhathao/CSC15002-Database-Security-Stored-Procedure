@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Grade Management System</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=3" />
+  </head>
+  <body>
+    <div class="login-page">
+      <div class="login-left">
+        <div class="login-brand">
+          <div class="login-brand-icon">GM</div>
+          <h1>Grade<br />Manager</h1>
+          <p>Secure student grade management for CSC15002 · Lab 3 · Question (d)</p>
+
+          <div class="login-brand-tags">
+            <span class="login-brand-tag">SHA-1 Passwords</span>
+            <span class="login-brand-tag">SQL Server RSA Encryption</span>
+            <span class="login-brand-tag">SQL Server</span>
+            <span class="login-brand-tag">Stored Procedures</span>
+          </div>
+
+          <div class="login-brand-divider"></div>
+
+          <div class="login-feature-list">
+            <div class="login-feature-item">Employee login with MANV + MATKHAU</div>
+            <div class="login-feature-item">Grades encrypted with ENCRYPTBYASYMKEY</div>
+            <div class="login-feature-item">Class ownership enforced in stored procedures</div>
+            <div class="login-feature-item">Passwords stored with HASHBYTES('SHA1', ...)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="login-right">
+        <div class="login-form-wrap">
+          <div class="login-form-header">
+            <h2>Sign in</h2>
+            <p>Enter your employee ID and password to continue</p>
+          </div>
+
+          <div class="page-note" style="margin-bottom: 20px">
+            Question (d) uses <strong>MANV + MATKHAU</strong> for authentication, not <code>TENDN</code>.
+          </div>
+
+          <div id="loginError" class="alert alert-error" style="display: none"></div>
+
+          <form id="loginForm" autocomplete="off">
+            <div class="form-group">
+              <label for="manv">Employee ID (MANV)</label>
+              <input
+                type="text"
+                id="manv"
+                name="manv"
+                placeholder="Example: NV001"
+                autocomplete="username"
+                required />
+              <div class="field-help">Use a seeded employee ID such as NV001.</div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 24px">
+              <label for="matkhau">Password</label>
+              <input
+                type="password"
+                id="matkhau"
+                name="matkhau"
+                placeholder="Enter password"
+                autocomplete="current-password"
+                required />
+              <div class="field-help">Validated in SQL Server with HASHBYTES('SHA1', MATKHAU).</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginBtn">Sign in</button>
+          </form>
+
+          <div class="sample-accounts">
+            <div class="sample-accounts-title">Sample accounts</div>
+
+            <div class="sample-account-row">
+              <div>
+                <div style="font-weight: 600; font-size: 13px">Andrew Carter</div>
+                <div class="sample-account-meta">Manages L001, L002</div>
+              </div>
+              <div class="sample-account-creds">
+                <span class="sample-cred">NV001</span>
+                <span class="sample-cred">nv001pass</span>
+              </div>
+            </div>
+
+            <div class="sample-account-row">
+              <div>
+                <div style="font-weight: 600; font-size: 13px">Bella Morgan</div>
+                <div class="sample-account-meta">Manages L003, L004</div>
+              </div>
+              <div class="sample-account-creds">
+                <span class="sample-cred">NV002</span>
+                <span class="sample-cred">nv002pass</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="login-form-footer">
+            CSC15002 · Database Security · Lab 3 · Question (d)<br />
+            SHA-1 Passwords &middot; SQL Server RSA Grades &middot; Spring Boot + SQL Server
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+        try {
+          const response = await api.get("/api/auth/me");
+          if (response && response.success) {
+            window.location.href = "/dashboard.html";
+            return;
+          }
+        } catch {
+        }
+
+        const form = document.getElementById("loginForm");
+        const errorBox = document.getElementById("loginError");
+        const loginButton = document.getElementById("loginBtn");
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          errorBox.style.display = "none";
+          clearFieldErrors(form);
+
+          const manvInput = document.getElementById("manv");
+          const matkhauInput = document.getElementById("matkhau");
+          const manv = manvInput.value.trim().toUpperCase();
+          const matkhau = matkhauInput.value;
+
+          let hasError = false;
+          if (!manv) {
+            setFieldError(manvInput, "Employee ID is required.");
+            hasError = true;
+          }
+          if (!matkhau) {
+            setFieldError(matkhauInput, "Password is required.");
+            hasError = true;
+          }
+          if (hasError) {
+            (form.querySelector(".input-invalid") || manvInput).focus();
+            return;
+          }
+
+          loginButton.disabled = true;
+          loginButton.innerHTML = '<span class="spinner"></span> Signing in...';
+
+          try {
+            const response = await api.post("/api/auth/login", { manv, matkhau });
+            if (response && response.success) {
+              window.location.href = "/dashboard.html";
+            } else {
+              errorBox.textContent = response?.message || "Sign in failed. Please try again.";
+              errorBox.style.display = "block";
+            }
+          } catch {
+            errorBox.textContent = "Unable to connect to the server. Please try again.";
+            errorBox.style.display = "block";
+          } finally {
+            loginButton.disabled = false;
+            loginButton.textContent = "Sign in";
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

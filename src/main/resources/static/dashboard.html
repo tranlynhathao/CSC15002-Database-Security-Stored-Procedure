@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - Grade Manager</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=3" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">GM</div>
+            <div class="sidebar-logo-text">
+              <div class="app-name">Grade Manager</div>
+              <div class="app-sub">CSC15002 · Lab 3</div>
+            </div>
+          </div>
+        </div>
+        <div class="user-info">
+          <div class="label">Signed-in employee</div>
+          <div class="name" id="sidebarName">...</div>
+          <div class="manv" id="sidebarManv"></div>
+          <div class="manv" id="sidebarEmail"></div>
+        </div>
+        <nav class="sidebar-nav">
+          <div class="nav-item active" onclick="window.location = '/dashboard.html'">
+            <span class="nav-item-icon">&#9632;</span>
+            Dashboard
+          </div>
+          <div class="nav-item" onclick="window.location = '/classes.html'">
+            <span class="nav-item-icon">&#9776;</span>
+            Class Management
+          </div>
+        </nav>
+        <div class="sidebar-footer">
+          <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="page-header">
+          <div>
+            <div class="page-title">System Dashboard</div>
+            <div class="breadcrumb">Overview for the currently signed-in employee</div>
+          </div>
+          <button class="btn btn-primary" onclick="window.location = '/classes.html'">Open Class Management &rarr;</button>
+        </header>
+
+        <div class="content-area">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-card-row">
+                <div>
+                  <div class="stat-value" id="statClassCount">-</div>
+                  <div class="stat-label">Managed classes</div>
+                </div>
+                <div class="stat-icon stat-icon-blue">&#9632;</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-row">
+                <div>
+                  <div class="stat-value" id="statStudentTotal">-</div>
+                  <div class="stat-label">Total students</div>
+                </div>
+                <div class="stat-icon stat-icon-green">&#9824;</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-row">
+                <div>
+                  <div class="stat-value" id="statCourseCount">-</div>
+                  <div class="stat-label">Courses</div>
+                </div>
+                <div class="stat-icon stat-icon-orange">&#9670;</div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-row">
+                <div>
+                  <div class="stat-value" id="statPubkey" style="font-size: 14px; letter-spacing: -0.3px">-</div>
+                  <div class="stat-label">Public key</div>
+                </div>
+                <div class="stat-icon stat-icon-teal">&#9670;</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="page-note">
+            When a grade is submitted, SQL Server encrypts it with <code>ENCRYPTBYASYMKEY</code> using the public key stored in the current employee's <code>PUBKEY</code> column. The value saved in <code>BANGDIEM</code> is encrypted <code>VARBINARY</code> data.
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Current employee information</div>
+                <div class="card-subtitle">Loaded from stored procedure SP_GET_CURRENT_EMPLOYEE</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <tbody>
+                  <tr><th style="width: 200px">Employee ID</th><td id="infoManv">-</td></tr>
+                  <tr><th>Full name</th><td id="infoHoten">-</td></tr>
+                  <tr><th>Email</th><td id="infoEmail">-</td></tr>
+                  <tr><th>Salary</th><td id="infoLuong">-</td></tr>
+                  <tr><th>Username (TENDN)</th><td id="infoTendn">-</td></tr>
+                  <tr><th>Public key (PUBKEY)</th><td id="infoPubkey">-</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Quick guide</div>
+            </div>
+            <div class="page-note" style="margin-bottom: 0">
+              1. Open <strong>Class Management</strong> to view the classes you own.<br />
+              2. Select a class to view and manage the students in that class.<br />
+              3. On the student page, choose <strong>Enter Grades</strong> to save encrypted grades into <code>BANGDIEM</code>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/auth.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+        const employee = await requireAuth();
+        if (!employee) return;
+
+        showLoading();
+        try {
+          const [classesResponse, coursesResponse] = await Promise.all([
+            api.get("/api/classes"),
+            api.get("/api/courses"),
+          ]);
+
+          const classes = classesResponse?.success ? classesResponse.data || [] : [];
+          const courses = coursesResponse?.success ? coursesResponse.data || [] : [];
+          const totalStudents = classes.reduce((sum, item) => sum + (item.soSinhVien || 0), 0);
+
+          document.getElementById("statClassCount").textContent = classes.length;
+          document.getElementById("statStudentTotal").textContent = totalStudents;
+          document.getElementById("statCourseCount").textContent = courses.length;
+          document.getElementById("statPubkey").textContent = employee.pubkey || "-";
+
+          document.getElementById("infoManv").textContent = employee.manv || "-";
+          document.getElementById("infoHoten").textContent = employee.hoten || "-";
+          document.getElementById("infoEmail").textContent = employee.email || "-";
+          document.getElementById("infoLuong").textContent =
+            employee.luong != null ? Number(employee.luong).toLocaleString("en-US") + " VND" : "-";
+          document.getElementById("infoTendn").textContent = employee.tendn || "-";
+          document.getElementById("infoPubkey").textContent = employee.pubkey || "-";
+        } catch {
+          showToast("Unable to load dashboard data.", "error");
+        } finally {
+          hideLoading();
+        }
+      });
+    </script>
+  </body>
+</html>

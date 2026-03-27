@@ -1,0 +1,40 @@
+# Maven
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+# Eclipse
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+# VS Code
+.vscode/
+
+# Mac OS
+.DS_Store
+**/.DS_Store
+
+# Spring Boot
+*.jar
+*.war
+*.ear
+*.log
+
+src/main/resources/application.properties
+application-prod.properties
+application-local.properties
