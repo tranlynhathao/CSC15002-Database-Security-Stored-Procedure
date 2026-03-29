@@ -3,6 +3,7 @@ let selectedStudentName = "";
 let selectedGradeClassId = "";
 let selectedGradeClassName = "";
 let courses = [];
+let isEditMode = false;
 
 document.addEventListener("DOMContentLoaded", async () => {
   selectedStudentId = sessionStorage.getItem("selectedMasv") || "";
@@ -24,8 +25,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 function renderStudentHeader() {
   const title = document.getElementById("studentHeader");
   const breadcrumb = document.getElementById("breadcrumb");
-  if (title) title.textContent = `Enter grades for ${selectedStudentName} (${selectedStudentId})`;
-  if (breadcrumb) breadcrumb.textContent = `Class Management > ${selectedGradeClassName} > Grade Entry`;
+  if (title)
+    title.textContent = `Enter grades for ${selectedStudentName} (${selectedStudentId})`;
+  if (breadcrumb)
+    breadcrumb.textContent = `Class Management > ${selectedGradeClassName} > Grade Entry`;
 }
 
 async function loadCourses() {
@@ -59,11 +62,16 @@ function populateCourseSelect() {
 async function loadGrades() {
   showLoading();
   try {
-    const response = await api.get(`/api/grades?masv=${encodeURIComponent(selectedStudentId)}`);
+    const response = await api.get(
+      `/api/grades?masv=${encodeURIComponent(selectedStudentId)}`,
+    );
     if (response && response.success) {
       renderGrades(response.data || []);
     } else {
-      showToast(response?.message || "Unable to load the grade table.", "error");
+      showToast(
+        response?.message || "Unable to load the grade table.",
+        "error",
+      );
     }
   } catch {
     showToast("Unable to connect to the server.", "error");
@@ -78,7 +86,7 @@ function renderGrades(grades) {
 
   if (!grades.length) {
     tableBody.innerHTML = `
-      <tr><td colspan="3">
+      <tr><td colspan="4">
         <div class="empty-state">
           <div class="icon">GR</div>
           <p>No grades have been entered for this student yet.</p>
@@ -94,13 +102,35 @@ function renderGrades(grades) {
           <td><span class="badge badge-primary">${escapeHtml(grade.mahp)}</span></td>
           <td>${escapeHtml(grade.tenhp)}</td>
           <td><span class="badge badge-encrypt">${escapeHtml(grade.diemthiDisplay)}</span></td>
+          <td class="text-right">
+            <button class="btn btn-sm btn-secondary" onclick="prepareEditGrade('${escapeHtml(grade.mahp)}')">
+              Edit
+            </button>
+          </td>
         </tr>
       `,
     )
     .join("");
 }
 
+window.prepareEditGrade = function (mahp) {
+  isEditMode = true;
+  clearFieldErrors("gradeModal");
+
+  document.querySelector(".modal-title").textContent = "Edit Exam Grade";
+  document.getElementById("formGradeAction").textContent = "Update and Save";
+
+  const select = document.getElementById("formMahp");
+  select.value = mahp;
+  select.disabled = true;
+
+  document.getElementById("formDiemthi").value = "";
+  document.getElementById("editGradeId").value = mahp;
+  openModal("gradeModal");
+};
+
 function openGradeModal() {
+  isEditMode = false;
   clearFieldErrors("gradeModal");
   document.getElementById("formMahp").value = "";
   document.getElementById("formDiemthi").value = "";
@@ -153,26 +183,32 @@ function validateGradeForm() {
 }
 
 function wireModal() {
-  document.getElementById("formGradeAction").addEventListener("click", async () => {
-    const payload = validateGradeForm();
-    if (!payload) return;
+  document
+    .getElementById("formGradeAction")
+    .addEventListener("click", async () => {
+      const payload = validateGradeForm();
+      if (!payload) return;
 
-    showLoading();
-    try {
-      const response = await api.post("/api/grades", payload);
-      if (response && response.success) {
-        closeModal("gradeModal");
-        showToast(response.message || "Grade saved successfully.", "success");
-        await loadGrades();
-      } else {
-        showModalError("gradeModal", response?.message || "Unable to save the grade.");
+      showLoading();
+      try {
+        const method = isEditMode ? "put" : "post";
+        const response = await api[method]("/api/grades", payload);
+        if (response && response.success) {
+          closeModal("gradeModal");
+          showToast(response.message || "Grade saved successfully.", "success");
+          await loadGrades();
+        } else {
+          showModalError(
+            "gradeModal",
+            response?.message || "Unable to save the grade.",
+          );
+        }
+      } catch {
+        showModalError("gradeModal", "Unable to connect to the server.");
+      } finally {
+        hideLoading();
       }
-    } catch {
-      showModalError("gradeModal", "Unable to connect to the server.");
-    } finally {
-      hideLoading();
-    }
-  });
+    });
 
   document.getElementById("gradeModal").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeModal("gradeModal");
