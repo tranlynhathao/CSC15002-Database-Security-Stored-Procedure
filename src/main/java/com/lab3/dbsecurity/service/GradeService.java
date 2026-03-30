@@ -12,35 +12,42 @@ import org.springframework.stereotype.Service;
 @Service
 public class GradeService {
 
-  @Autowired private GradeRepository gradeRepository;
+    @Autowired
+    private GradeRepository gradeRepository;
 
-  public List<GradeDto> getGradesByStudent(String masv, String manv) {
-    if (masv == null || masv.isBlank()) {
-      throw new BusinessException("Student ID is required.");
-    }
-    return gradeRepository.findByMasvAndManv(normalizeCode(masv), manv);
-  }
-
-  public void enterGrade(GradeDto dto, String manv) {
-    if (dto.getMasv() == null || dto.getMasv().isBlank()) {
-      throw new BusinessException("Student ID is required.");
-    }
-    if (dto.getMahp() == null || dto.getMahp().isBlank()) {
-      throw new BusinessException("Course ID is required.");
-    }
-    if (dto.getDiemthi() == null) {
-      throw new BusinessException("Exam score is required.");
-    }
-    if (dto.getDiemthi().compareTo(BigDecimal.ZERO) < 0
-        || dto.getDiemthi().compareTo(BigDecimal.TEN) > 0) {
-      throw new BusinessException("Exam score must be between 0 and 10.");
+    public List<GradeDto> getGradesByStudent(String masv, String manv) {
+        if (masv == null || masv.isBlank()) {
+            throw new BusinessException("Student ID is required.");
+        }
+        return gradeRepository.findByMasvAndManv(normalizeCode(masv), manv);
     }
 
-    gradeRepository.upsertGrade(
-        normalizeCode(dto.getMasv()), normalizeCode(dto.getMahp()), dto.getDiemthi(), manv);
-  }
+    public void enterGrade(GradeDto dto, String manv) {
+        if (dto.getMasv() == null || dto.getMasv().isBlank()) {
+            throw new BusinessException("Student ID is required.");
+        }
+        if (dto.getMahp() == null || dto.getMahp().isBlank()) {
+            throw new BusinessException("Course ID is required.");
+        }
+        if (dto.getDiemthi() == null) {
+            throw new BusinessException("Exam score is required.");
+        }
+        if (
+            dto.getDiemthi().compareTo(BigDecimal.ZERO) < 0 ||
+            dto.getDiemthi().compareTo(BigDecimal.TEN) > 0
+        ) {
+            throw new BusinessException("Exam score must be between 0 and 10.");
+        }
 
-  private String normalizeCode(String value) {
-    return value.trim().toUpperCase(Locale.ROOT);
-  }
+        gradeRepository.upsertGrade(
+            normalizeCode(dto.getMasv()),
+            normalizeCode(dto.getMahp()),
+            dto.getDiemthi(),
+            manv
+        );
+    }
+
+    private String normalizeCode(String value) {
+        return value.trim().toUpperCase(Locale.ROOT);
+    }
 }
