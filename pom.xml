@@ -14,8 +14,8 @@
     <groupId>com.lab3</groupId>
     <artifactId>dbsecurity</artifactId>
     <version>1.0.0</version>
-    <name>CSC15002 Database Security Lab 3 - Question D</name>
-    <description>Stored Procedure Security Lab - Spring Boot + SQL Server</description>
+    <name>CSC15002 Database Security Lab 4</name>
+    <description>Lab 4 Client-Side Crypto - Spring Boot + SQL Server</description>
 
     <properties>
         <java.version>17</java.version>

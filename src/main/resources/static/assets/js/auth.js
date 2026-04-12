@@ -33,6 +33,9 @@ function renderUserInfo(employee) {
 
 async function logout() {
   try {
+    if (window.CryptoLab4?.clearAllPrivateKeys) {
+      window.CryptoLab4.clearAllPrivateKeys();
+    }
     await api.post("/api/auth/logout");
   } finally {
     window.location.href = "/login.html";

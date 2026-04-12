@@ -3,6 +3,7 @@ package com.lab3.dbsecurity.service;
 import com.lab3.dbsecurity.dto.StudentDto;
 import com.lab3.dbsecurity.exception.BusinessException;
 import com.lab3.dbsecurity.repository.StudentRepository;
+import com.lab3.dbsecurity.util.BinaryCodec;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,13 +24,13 @@ public class StudentService {
   public void addStudent(StudentDto dto, String manv) {
     validateStudent(dto, true);
     sanitizeStudent(dto);
-    studentRepository.insert(dto, manv);
+    studentRepository.insert(dto, decodePasswordHash(dto.getMatkhauHash(), true), manv);
   }
 
   public void updateStudent(StudentDto dto, String manv) {
     validateStudent(dto, false);
     sanitizeStudent(dto);
-    studentRepository.update(dto, manv);
+    studentRepository.update(dto, decodePasswordHash(dto.getMatkhauHash(), false), manv);
   }
 
   public void deleteStudent(String malop, String masv, String manv) {
@@ -52,11 +53,8 @@ public class StudentService {
     if (dto.getMalop() == null || dto.getMalop().isBlank()) {
       throw new BusinessException("Class ID is required.");
     }
-    if (isNew && (dto.getMatkhau() == null || dto.getMatkhau().isBlank())) {
-      throw new BusinessException("Student password is required when creating a new record.");
-    }
-    if (dto.getMatkhau() != null && !dto.getMatkhau().isBlank() && dto.getMatkhau().length() < 6) {
-      throw new BusinessException("Student password must be at least 6 characters long.");
+    if (isNew && (dto.getMatkhauHash() == null || dto.getMatkhauHash().isBlank())) {
+      throw new BusinessException("Student password hash is required when creating a new record.");
     }
   }
 
@@ -66,7 +64,7 @@ public class StudentService {
     dto.setHoten(dto.getHoten().trim());
     dto.setDiachi(trimToNull(dto.getDiachi()));
     dto.setTendn(trimToNull(dto.getTendn()));
-    dto.setMatkhau(trimToNull(dto.getMatkhau()));
+    dto.setMatkhauHash(trimToNull(dto.getMatkhauHash()));
   }
 
   private String normalizeCode(String value) {
@@ -79,5 +77,25 @@ public class StudentService {
     }
     String trimmed = value.trim();
     return trimmed.isEmpty() ? null : trimmed;
+  }
+
+  private byte[] decodePasswordHash(String hash, boolean required) {
+    String normalized = trimToNull(hash);
+    if (normalized == null) {
+      if (required) {
+        throw new BusinessException("Student password hash is required when creating a new record.");
+      }
+      return null;
+    }
+
+    try {
+      byte[] value = BinaryCodec.fromHex(normalized);
+      if (value == null || value.length == 0) {
+        throw new BusinessException("Student password hash is required.");
+      }
+      return value;
+    } catch (IllegalArgumentException ex) {
+      throw new BusinessException("Student password hash format is invalid.");
+    }
   }
 }

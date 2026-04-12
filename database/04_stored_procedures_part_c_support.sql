@@ -63,7 +63,7 @@ BEGIN
         MANV,
         HOTEN,
         EMAIL,
-        TRY_CAST(CONVERT(VARCHAR(50), LUONG) AS DECIMAL(18,2)) AS LUONG,
+        LUONG,
         TENDN,
         PUBKEY
     FROM NHANVIEN
@@ -127,7 +127,7 @@ BEGIN
         bd.MAHP,
         hp.TENHP,
         hp.SOTC,
-        N'Encrypted [SQL Server RSA]' AS DIEM_DISPLAY
+        N'Encrypted ciphertext [client-side RSA]' AS DIEM_DISPLAY
     FROM BANGDIEM bd
     JOIN HOCPHAN hp ON hp.MAHP = bd.MAHP
     WHERE bd.MASV = @MASV

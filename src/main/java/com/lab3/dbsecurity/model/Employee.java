@@ -1,25 +1,29 @@
 package com.lab3.dbsecurity.model;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 
 public class Employee implements Serializable {
 
   private String manv;
   private String hoten;
   private String email;
-  private BigDecimal luong;
+  private String luongEncrypted;
   private String tendn;
   private String pubkey;
 
   public Employee() {}
 
   public Employee(
-      String manv, String hoten, String email, BigDecimal luong, String tendn, String pubkey) {
+      String manv,
+      String hoten,
+      String email,
+      String luongEncrypted,
+      String tendn,
+      String pubkey) {
     this.manv = manv;
     this.hoten = hoten;
     this.email = email;
-    this.luong = luong;
+    this.luongEncrypted = luongEncrypted;
     this.tendn = tendn;
     this.pubkey = pubkey;
   }
@@ -36,8 +40,8 @@ public class Employee implements Serializable {
     return email;
   }
 
-  public BigDecimal getLuong() {
-    return luong;
+  public String getLuongEncrypted() {
+    return luongEncrypted;
   }
 
   public String getTendn() {
@@ -60,8 +64,8 @@ public class Employee implements Serializable {
     this.email = email;
   }
 
-  public void setLuong(BigDecimal luong) {
-    this.luong = luong;
+  public void setLuongEncrypted(String luongEncrypted) {
+    this.luongEncrypted = luongEncrypted;
   }
 
   public void setTendn(String tendn) {

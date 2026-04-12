@@ -46,7 +46,7 @@ public class StudentRepository {
     return list != null ? list : List.of();
   }
 
-  public void insert(StudentDto dto, String manv) {
+  public void insert(StudentDto dto, byte[] matkhauHash, String manv) {
     SimpleJdbcCall call =
         new SimpleJdbcCall(jdbc)
             .withProcedureName("SP_INSERT_STUDENT")
@@ -58,7 +58,7 @@ public class StudentRepository {
                 new SqlParameter("DIACHI", Types.NVARCHAR),
                 new SqlParameter("MALOP", Types.NVARCHAR),
                 new SqlParameter("TENDN", Types.NVARCHAR),
-                new SqlParameter("MATKHAU", Types.NVARCHAR),
+                new SqlParameter("MATKHAU", Types.VARBINARY),
                 new SqlParameter("MANV_QL", Types.NVARCHAR));
     call.execute(
         new MapSqlParameterSource()
@@ -68,11 +68,11 @@ public class StudentRepository {
             .addValue("DIACHI", dto.getDiachi())
             .addValue("MALOP", dto.getMalop())
             .addValue("TENDN", dto.getTendn())
-            .addValue("MATKHAU", dto.getMatkhau())
+            .addValue("MATKHAU", matkhauHash)
             .addValue("MANV_QL", manv));
   }
 
-  public void update(StudentDto dto, String manv) {
+  public void update(StudentDto dto, byte[] matkhauHash, String manv) {
     SimpleJdbcCall call =
         new SimpleJdbcCall(jdbc)
             .withProcedureName("SP_UPDATE_STUDENT")
@@ -84,7 +84,7 @@ public class StudentRepository {
                 new SqlParameter("DIACHI", Types.NVARCHAR),
                 new SqlParameter("MALOP", Types.NVARCHAR),
                 new SqlParameter("TENDN", Types.NVARCHAR),
-                new SqlParameter("MATKHAU", Types.NVARCHAR),
+                new SqlParameter("MATKHAU", Types.VARBINARY),
                 new SqlParameter("MANV_QL", Types.NVARCHAR));
     call.execute(
         new MapSqlParameterSource()
@@ -94,7 +94,7 @@ public class StudentRepository {
             .addValue("DIACHI", dto.getDiachi())
             .addValue("MALOP", dto.getMalop())
             .addValue("TENDN", dto.getTendn())
-            .addValue("MATKHAU", dto.getMatkhau())
+            .addValue("MATKHAU", matkhauHash)
             .addValue("MANV_QL", manv));
   }
 

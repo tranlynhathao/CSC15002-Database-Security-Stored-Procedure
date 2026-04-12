@@ -1,5 +1,6 @@
 package com.lab3.dbsecurity.controller;
 
+import com.lab3.dbsecurity.dto.EncryptedGradeRequest;
 import com.lab3.dbsecurity.dto.GradeDto;
 import com.lab3.dbsecurity.model.ApiResponse;
 import com.lab3.dbsecurity.security.SessionUtils;
@@ -26,12 +27,12 @@ public class GradeController {
 
   @PostMapping
   public ResponseEntity<ApiResponse<Void>> enterGrade(
-      @Valid @RequestBody GradeDto dto, HttpServletRequest req) {
+      @Valid @RequestBody EncryptedGradeRequest request, HttpServletRequest req) {
     String manv = SessionUtils.requireEmployee(req).getManv();
-    gradeService.enterGrade(dto, manv);
+    gradeService.enterEncryptedGrade(request, manv);
     return ResponseEntity.ok(
         ApiResponse.ok(
-            "Grade saved successfully. The value was encrypted with the public key of employee "
+            "Grade saved successfully. Only client-encrypted ciphertext was stored for employee "
                 + manv
                 + "."));
   }
