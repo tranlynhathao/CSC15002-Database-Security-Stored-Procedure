@@ -3,6 +3,7 @@ let selectedStudentName = "";
 let selectedGradeClassId = "";
 let selectedGradeClassName = "";
 let courses = [];
+let isEditMode = false;
 
 window.addEventListener("DOMContentLoaded", async () => {
   selectedStudentId = sessionStorage.getItem("selectedMasv") || "";
@@ -24,8 +25,10 @@ window.addEventListener("DOMContentLoaded", async () => {
 function renderStudentHeader() {
   const title = document.getElementById("studentHeader");
   const breadcrumb = document.getElementById("breadcrumb");
-  if (title) title.textContent = `Enter grades for ${selectedStudentName} (${selectedStudentId})`;
-  if (breadcrumb) breadcrumb.textContent = `Class Management > ${selectedGradeClassName} > Grade Entry`;
+  if (title)
+    title.textContent = `Enter grades for ${selectedStudentName} (${selectedStudentId})`;
+  if (breadcrumb)
+    breadcrumb.textContent = `Class Management > ${selectedGradeClassName} > Grade Entry`;
 }
 
 async function loadCourses() {
@@ -59,11 +62,16 @@ function populateCourseSelect() {
 async function loadGrades() {
   showLoading();
   try {
-    const response = await api.get(`/api/grades?masv=${encodeURIComponent(selectedStudentId)}`);
+    const response = await api.get(
+      `/api/grades?masv=${encodeURIComponent(selectedStudentId)}`,
+    );
     if (response && response.success) {
       await renderGrades(response.data || []);
     } else {
-      showToast(response?.message || "Unable to load the grade table.", "error");
+      showToast(
+        response?.message || "Unable to load the grade table.",
+        "error",
+      );
     }
   } catch {
     showToast("Unable to connect to the server.", "error");
@@ -78,7 +86,7 @@ async function renderGrades(grades) {
 
   if (!grades.length) {
     tableBody.innerHTML = `
-      <tr><td colspan="3">
+      <tr><td colspan="4">
         <div class="empty-state">
           <div class="icon">GR</div>
           <p>No grades have been entered for this student yet.</p>
@@ -104,6 +112,11 @@ async function renderGrades(grades) {
           <td><span class="badge badge-primary">${escapeHtml(grade.mahp)}</span></td>
           <td>${escapeHtml(grade.tenhp)}</td>
           <td>${scoreCell}</td>
+          <td class="text-right">
+            <button class="btn btn-sm btn-secondary" onclick="prepareEditGrade('${escapeHtml(grade.mahp)}')">
+              Edit
+            </button>
+          </td>
         </tr>
       `;
     }),
@@ -112,7 +125,24 @@ async function renderGrades(grades) {
   tableBody.innerHTML = rows.join("");
 }
 
+window.prepareEditGrade = function (mahp) {
+  isEditMode = true;
+  clearFieldErrors("gradeModal");
+
+  document.querySelector(".modal-title").textContent = "Edit Exam Grade";
+  document.getElementById("formGradeAction").textContent = "Update and Save";
+
+  const select = document.getElementById("formMahp");
+  select.value = mahp;
+  select.disabled = true;
+
+  document.getElementById("formDiemthi").value = "";
+  document.getElementById("editGradeId").value = mahp;
+  openModal("gradeModal");
+};
+
 function openGradeModal() {
+  isEditMode = false;
   clearFieldErrors("gradeModal");
   document.getElementById("formMahp").value = "";
   document.getElementById("formDiemthi").value = "";
@@ -161,37 +191,40 @@ function validateGradeForm() {
 }
 
 function wireModal() {
-  document.getElementById("formGradeAction").addEventListener("click", async () => {
-    const payload = validateGradeForm();
-    if (!payload) return;
+  document
+    .getElementById("formGradeAction")
+    .addEventListener("click", async () => {
+      const payload = validateGradeForm();
+      if (!payload) return;
 
-    const employee = getCurrentEmployee();
-    if (!employee?.pubkey) {
-      showModalError("gradeModal", "The current employee does not have a stored public key.");
-      return;
-    }
-
-    showLoading();
-    try {
-      const encrypted = await CryptoLab4.encryptTextWithPublicKeyPem(employee.pubkey, payload.rawScore);
-      const response = await api.post("/api/grades", {
-        masv: payload.masv,
-        mahp: payload.mahp,
-        diemthiEncrypted: encrypted,
-      });
-      if (response && response.success) {
-        closeModal("gradeModal");
-        showToast(response.message || "Grade saved successfully.", "success");
-        await loadGrades();
-      } else {
-        showModalError("gradeModal", response?.message || "Unable to save the grade.");
+      const employee = getCurrentEmployee();
+      if (!employee?.pubkey) {
+        showModalError("gradeModal", "The current employee does not have a stored public key.");
+        return;
       }
-    } catch (error) {
-      showModalError("gradeModal", error?.message || "Unable to encrypt and save the grade.");
-    } finally {
-      hideLoading();
-    }
-  });
+
+      showLoading();
+      try {
+        const encrypted = await CryptoLab4.encryptTextWithPublicKeyPem(employee.pubkey, payload.rawScore);
+        const method = isEditMode ? "put" : "post";
+        const response = await api[method]("/api/grades", {
+          masv: payload.masv,
+          mahp: payload.mahp,
+          diemthiEncrypted: encrypted,
+        });
+        if (response && response.success) {
+          closeModal("gradeModal");
+          showToast(response.message || "Grade saved successfully.", "success");
+          await loadGrades();
+        } else {
+          showModalError("gradeModal", response?.message || "Unable to save the grade.");
+        }
+      } catch (error) {
+        showModalError("gradeModal", error?.message || "Unable to encrypt and save the grade.");
+      } finally {
+        hideLoading();
+      }
+    });
 
   document.getElementById("gradeModal").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeModal("gradeModal");

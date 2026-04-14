@@ -55,11 +55,17 @@
         <header class="page-header">
           <div>
             <div class="page-title" id="studentHeader">Grade Entry</div>
-            <div class="breadcrumb" id="breadcrumb">Class Management &gt; Students &gt; Grade Entry</div>
+            <div class="breadcrumb" id="breadcrumb">
+              Class Management &gt; Students &gt; Grade Entry
+            </div>
           </div>
           <div style="display: flex; gap: 10px">
-            <button class="btn btn-back" onclick="window.location = '/students.html'">&larr; Back</button>
-            <button class="btn btn-primary" onclick="openGradeModal()">+ Enter Grade</button>
+            <button class="btn btn-back" onclick="window.location = '/students.html'">
+              &larr; Back
+            </button>
+            <button class="btn btn-primary" onclick="openGradeModal()">
+              + Enter Grade
+            </button>
           </div>
         </header>
 
@@ -82,11 +88,12 @@
                     <th>Course ID</th>
                     <th>Course name</th>
                     <th>Exam score</th>
+                    <th class="text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="gradeTableBody">
                   <tr>
-                    <td colspan="3" class="text-center text-muted" style="padding: 32px">
+                    <td colspan="4" class="text-center text-muted" style="padding: 32px">
                       <span class="spinner"></span>&nbsp; Loading...
                     </td>
                   </tr>
@@ -101,9 +108,10 @@
     <div class="modal-backdrop" id="gradeModal">
       <div class="modal">
         <div class="modal-header">
-          <span class="modal-title">Enter Exam Grade</span>
+          <span class="modal-title" id="modalTitle">Enter Exam Grade</span>
           <button class="modal-close" onclick="closeModal('gradeModal')">&times;</button>
         </div>
+        <input type="hidden" id="editGradeId" value="" />
         <div class="modal-body">
           <div class="crypto-note" style="margin-bottom: 16px">
             <span id="cryptoNote" style="font-size: 12.5px">The exam grade will be encrypted before it is sent to SQL Server.</span>
