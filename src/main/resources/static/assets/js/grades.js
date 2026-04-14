@@ -113,7 +113,7 @@ async function renderGrades(grades) {
           <td>${escapeHtml(grade.tenhp)}</td>
           <td>${scoreCell}</td>
           <td class="text-right">
-            <button class="btn btn-sm btn-secondary" onclick="prepareEditGrade('${escapeHtml(grade.mahp)}')">
+            <button class="btn btn-sm btn-secondary" data-mahp="${escapeHtml(grade.mahp)}" onclick="prepareEditGrade(this.dataset.mahp)">
               Edit
             </button>
           </td>
@@ -144,7 +144,11 @@ window.prepareEditGrade = function (mahp) {
 function openGradeModal() {
   isEditMode = false;
   clearFieldErrors("gradeModal");
-  document.getElementById("formMahp").value = "";
+  document.querySelector(".modal-title").textContent = "Enter Exam Grade";
+  document.getElementById("formGradeAction").textContent = "Encrypt and Save";
+  const select = document.getElementById("formMahp");
+  select.value = "";
+  select.disabled = false;
   document.getElementById("formDiemthi").value = "";
   const employee = getCurrentEmployee();
   document.getElementById("cryptoNote").textContent =
