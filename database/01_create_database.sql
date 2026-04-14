@@ -1,6 +1,6 @@
 -- ============================================================
 -- 01_create_database.sql
--- CSC15002 - Database Security Lab 3 - Question D
+-- CSC15002 - Database Security Lab 4
 --
 -- Run this script as SA or a user with CREATE DATABASE permission.
 -- ============================================================

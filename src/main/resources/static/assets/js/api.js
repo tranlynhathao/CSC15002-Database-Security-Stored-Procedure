@@ -20,7 +20,7 @@ async function request(url, options = {}) {
     if (!window.location.pathname.endsWith("/login.html")) {
       window.location.href = "/login.html";
     }
-    return { success: false, data: null, message: "Phien dang nhap da het han. Vui long dang nhap lai." };
+    return { success: false, data: null, message: "The current session has expired. Please sign in again." };
   }
 
   if (response.status === 204) {

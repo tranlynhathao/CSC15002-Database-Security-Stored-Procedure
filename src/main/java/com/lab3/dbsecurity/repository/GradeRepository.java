@@ -1,7 +1,7 @@
 package com.lab3.dbsecurity.repository;
 
 import com.lab3.dbsecurity.dto.GradeDto;
-import java.math.BigDecimal;
+import com.lab3.dbsecurity.util.BinaryCodec;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +32,7 @@ public class GradeRepository {
                   dto.setMasv(rs.getString("MASV"));
                   dto.setMahp(rs.getString("MAHP"));
                   dto.setTenhp(rs.getString("TENHP"));
-                  dto.setDiemthiDisplay(rs.getString("DIEM_DISPLAY"));
+                  dto.setDiemthiEncrypted(BinaryCodec.toBase64(rs.getBytes("DIEMTHI")));
                   return dto;
                 });
 
@@ -44,7 +44,7 @@ public class GradeRepository {
     return list != null ? list : List.of();
   }
 
-  public void upsertGrade(String masv, String mahp, BigDecimal diemthi, String manv) {
+  public void upsertGrade(String masv, String mahp, byte[] diemthiEncrypted, String manv) {
     SimpleJdbcCall call =
         new SimpleJdbcCall(jdbc)
             .withProcedureName("SP_UPSERT_GRADE")
@@ -52,13 +52,13 @@ public class GradeRepository {
             .declareParameters(
                 new SqlParameter("MASV", Types.NVARCHAR),
                 new SqlParameter("MAHP", Types.NVARCHAR),
-                new SqlParameter("DIEMTHI", Types.DECIMAL),
+                new SqlParameter("DIEMTHI", Types.VARBINARY),
                 new SqlParameter("MANV_QL", Types.NVARCHAR));
     call.execute(
         new MapSqlParameterSource()
             .addValue("MASV", masv)
             .addValue("MAHP", mahp)
-            .addValue("DIEMTHI", diemthi)
+            .addValue("DIEMTHI", diemthiEncrypted)
             .addValue("MANV_QL", manv));
   }
 }

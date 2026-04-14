@@ -37,8 +37,10 @@ public class StudentDto {
   @Pattern(regexp = "^\\S*$", message = "Username must not contain spaces.")
   private String tendn;
 
-  @Size(max = 100, message = "Password must be at most 100 characters.")
-  private String matkhau;
+  @Pattern(
+      regexp = "^(?i:[0-9a-f]{40})?$",
+      message = "Password hash must be a 40-character SHA1 hex string.")
+  private String matkhauHash;
 
   public String getMasv() {
     return masv;
@@ -64,8 +66,8 @@ public class StudentDto {
     return tendn;
   }
 
-  public String getMatkhau() {
-    return matkhau;
+  public String getMatkhauHash() {
+    return matkhauHash;
   }
 
   public void setMasv(String masv) {
@@ -92,7 +94,7 @@ public class StudentDto {
     this.tendn = tendn;
   }
 
-  public void setMatkhau(String matkhau) {
-    this.matkhau = matkhau;
+  public void setMatkhauHash(String matkhauHash) {
+    this.matkhauHash = matkhauHash;
   }
 }

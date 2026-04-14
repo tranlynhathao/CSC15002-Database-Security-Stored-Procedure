@@ -1,6 +1,7 @@
 package com.lab3.dbsecurity.repository;
 
 import com.lab3.dbsecurity.model.Employee;
+import com.lab3.dbsecurity.util.BinaryCodec;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
@@ -16,10 +17,10 @@ public class AuthRepository {
 
   @Autowired private JdbcTemplate jdbc;
 
-  public Employee login(String manv, String matkhau) {
+  public Employee login(String manv, byte[] matkhauHash) {
     return executeEmployeeLookup(
         "SP_LOGIN",
-        new MapSqlParameterSource().addValue("MANV", manv).addValue("MATKHAU", matkhau));
+        new MapSqlParameterSource().addValue("MANV", manv).addValue("MATKHAU", matkhauHash));
   }
 
   public Employee findByManv(String manv) {
@@ -40,7 +41,7 @@ public class AuthRepository {
                         rs.getString("MANV"),
                         rs.getString("HOTEN"),
                         rs.getString("EMAIL"),
-                        rs.getBigDecimal("LUONG"),
+                        BinaryCodec.toBase64(rs.getBytes("LUONG")),
                         rs.getString("TENDN"),
                         rs.getString("PUBKEY")));
 
@@ -54,7 +55,7 @@ public class AuthRepository {
   private SqlParameter[] resolveParameters(String procedureName) {
     if ("SP_LOGIN".equals(procedureName)) {
       return new SqlParameter[] {
-        new SqlParameter("MANV", Types.NVARCHAR), new SqlParameter("MATKHAU", Types.NVARCHAR)
+        new SqlParameter("MANV", Types.NVARCHAR), new SqlParameter("MATKHAU", Types.VARBINARY)
       };
     }
     return new SqlParameter[] {new SqlParameter("MANV", Types.NVARCHAR)};

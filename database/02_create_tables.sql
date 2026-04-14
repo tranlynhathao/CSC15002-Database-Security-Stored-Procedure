@@ -1,13 +1,9 @@
 -- ============================================================
 -- 02_create_tables.sql
--- CSC15002 - Database Security Lab 3 - Question D
+-- CSC15002 - Database Security Lab 4
 --
--- This script matches the live QLSVNhom schema used by the Spring Boot app:
---   - NHANVIEN.EMAIL is VARCHAR(20)
---   - NHANVIEN.LUONG is VARBINARY(MAX)
---   - NHANVIEN.PUBKEY is VARCHAR(20)
---   - SINHVIEN.MALOP is used logically by the app, but the live schema does not
---     declare a foreign key from SINHVIEN to LOP
+-- This script defines the schema used by the upgraded Spring Boot app.
+-- Lab 4 keeps the Lab 3 database QLSVNhom, but moves RSA/SHA1 work to the client.
 -- ============================================================
 
 USE QLSVNhom;
@@ -23,11 +19,11 @@ GO
 CREATE TABLE NHANVIEN (
     MANV     VARCHAR(20)     NOT NULL PRIMARY KEY,
     HOTEN    NVARCHAR(100)   NOT NULL,
-    EMAIL    VARCHAR(20)     NULL,
+    EMAIL    VARCHAR(100)    NULL,
     LUONG    VARBINARY(MAX)  NULL,
     TENDN    NVARCHAR(100)   NOT NULL UNIQUE,
     MATKHAU  VARBINARY(MAX)  NOT NULL,
-    PUBKEY   VARCHAR(20)     NULL UNIQUE
+    PUBKEY   VARCHAR(500)    NULL UNIQUE
 );
 GO
 
@@ -67,5 +63,5 @@ CREATE TABLE BANGDIEM (
 );
 GO
 
-PRINT N'Schema for Lab 3 question (d) created.';
+PRINT N'Schema for Lab 4 created on QLSVNhom.';
 GO

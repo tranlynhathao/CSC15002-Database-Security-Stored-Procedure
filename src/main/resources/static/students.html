@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Student Management - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=3" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 3</div>
+              <div class="app-sub">CSC15002 · Lab 4</div>
             </div>
           </div>
         </div>
@@ -28,6 +28,10 @@
           <div class="nav-item" onclick="window.location = '/dashboard.html'">
             <span class="nav-item-icon">&#9632;</span>
             Dashboard
+          </div>
+          <div class="nav-item" onclick="window.location = '/employees.html'">
+            <span class="nav-item-icon">&#9786;</span>
+            Employees
           </div>
           <div class="nav-item" onclick="window.location = '/classes.html'">
             <span class="nav-item-icon">&#9776;</span>
@@ -57,7 +61,7 @@
 
         <div class="content-area">
           <div class="page-note">
-            You can only view, edit, delete, and enter grades for students belonging to classes you manage. Student passwords are hashed with SHA-1 inside the stored procedures.
+            You can only view, edit, delete, and enter grades for students belonging to classes you manage. Student passwords are hashed with SHA-1 in this browser before they are sent to SQL Server.
           </div>
           <div class="card">
             <div class="card-header">
@@ -130,7 +134,7 @@
               <small id="pwdNote" class="text-muted"></small>
             </label>
             <input type="password" id="formMatkhau" placeholder="Password" maxlength="100" autocomplete="new-password" />
-            <div class="field-help">Stored in SQL Server as HASHBYTES('SHA1', MATKHAU).</div>
+            <div class="field-help">The plaintext password stays in this browser only long enough to compute the SHA1 hash that is sent to SQL Server.</div>
           </div>
         </div>
         <div class="modal-footer">
@@ -141,6 +145,7 @@
     </div>
 
     <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/crypto.js"></script>
     <script src="/assets/js/auth.js"></script>
     <script src="/assets/js/students.js"></script>
   </body>

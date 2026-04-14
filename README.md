@@ -1,707 +1,437 @@
-# CSC15002 - Database Security - Lab 3 - Question (d)
+# CSC15002 Database Security - Lab 4
 
-## 1. Project Overview
+This repository contains the existing Lab 3 web application, upgraded in place to Lab 4.
 
-This repository contains a complete Spring Boot web application for question (d) of Lab 3.
+Implementation note:
+- The real repository is a Spring Boot + HTML/CSS/JavaScript application.
+- The lab prompt mentioned C#, but this codebase is not a C# solution.
+- Lab 4 was integrated into the existing repository instead of rewriting the project into a different stack.
 
-The database name used by this project is `QLSVNhom`.
+## 1. Repository Audit Summary
 
-Real SQL Server environment used for this repository:
+The current solution is a single Spring Boot application with SQL Server stored procedures.
 
-- host: `100.106.171.100`
-- port: `1433`
-- SQL authentication username: `23127187`
-- SQL authentication password: `23127187`
-- `trustServerCertificate=true`
+Main areas:
+- Backend: `src/main/java/com/lab3/dbsecurity`
+- Frontend: `src/main/resources/static`
+- SQL scripts: `database/`
+- Tests: `src/test/java/com/lab3/dbsecurity`
+- Runtime config: `src/main/resources/application.properties`
 
-Fixed stack used in this project:
+Relevant modules:
+- UI layer: static HTML/CSS/JS pages under `src/main/resources/static`
+- Controller layer: `controller/`
+- Service layer: `service/`
+- Data access layer: `repository/`
+- DTOs/models: `dto/`, `model/`
+- Session/auth: `security/`
+- SQL setup: `database/01` to `database/06`
 
-- Frontend: HTML, CSS, vanilla JavaScript
-- Backend: Spring Boot MVC on Java 17+
-- Build tool: Maven + Maven Wrapper
-- Database: SQL Server
-- Database access: Spring JDBC + SQL Server stored procedures
-- Authentication: `HttpSession`
+Existing Lab 3 coverage that was preserved:
+- Employee login
+- Class management
+- Student management by class
+- Ownership checks for managed classes
+- Grade entry
 
-This project is ready to:
+Lab 4 changes in this upgrade:
+- Password hashing moved to the client
+- Employee salary encryption moved to the client
+- Grade encryption moved to the client
+- Salary and grade decryption moved to the client
+- SQL Server now stores and returns ciphertext as-is for Lab 4 flows
 
-- open directly in IntelliJ IDEA as a Maven project
-- configure with SQL Server through `application.properties`
-- run locally with `mvnw` or IntelliJ
-- build into a runnable JAR for deployment
+## 2. Architecture
 
-## 2. Lab Scope Implemented
+Backend:
+- Spring Boot 3
+- Java 17
+- Maven
+- `JdbcTemplate` + `SimpleJdbcCall`
+- Session-based auth with `HttpSession`
+- Stored procedures for business flows
 
-The repository implements the required flows for question (d):
+Frontend:
+- Static HTML
+- Reusable CSS in `assets/css/main.css`
+- Vanilla JavaScript in `assets/js/*`
+- Web Crypto API for client-side SHA1 and RSA-OAEP
 
-1. Employee login using `MANV + MATKHAU`
-2. Class management
-3. Student management by class
-4. Grade entry with `DIEMTHI` encrypted by the public key of the logged-in employee
+Database:
+- SQL Server
+- Database name: `QLSVNhom`
 
-Important alignment rules followed:
+## 3. Lab 4 Decisions and Assumptions
 
-- Web login uses `MANV + MATKHAU`, not `TENDN`
-- `TENDN` is still kept in `NHANVIEN` because it belongs to the lab schema
-- Core business logic stays in stored procedures
-- Password hashing uses SHA1 because the lab requires it
-- Grade encryption uses SQL Server asymmetric key functions; on the target SQL Server 2022 instance the runnable script uses `RSA_2048` because `RSA_512` is rejected by `CREATE ASYMMETRIC KEY`
+### 3.1 Spec inconsistency resolution
 
-## 3. Folder Structure
+The Lab 4 text contains some copy/paste inconsistencies. The implementation uses these low-risk resolutions:
+- Procedures named for `NHANVIEN` are implemented against `NHANVIEN`, even if some wording elsewhere mentions `SINHVIEN`.
+- Login remains aligned with the existing application: `MANV + MATKHAU`.
+- Lab 4 is implemented on the shared `QLSVNhom` database from Lab 3.
+- The existing Spring Boot repository was extended directly instead of replaced.
 
-```text
-.
-├── .mvn/
-│   └── wrapper/
-├── database/
-│   ├── 01_create_database.sql
-│   ├── 02_create_tables.sql
-│   ├── 03_seed_data.sql
-│   ├── 04_stored_procedures_part_c_support.sql
-│   └── 05_stored_procedures_part_d.sql
-├── mvnw
-├── mvnw.cmd
-├── pom.xml
-├── README.md
-├── src/
-│   ├── main/
-│   │   ├── java/com/lab3/dbsecurity/
-│   │   └── resources/
-│   └── test/
-└── .gitignore
-```
+### 3.2 Password hash compatibility
 
-## 4. Domain Model and Assumptions
+The browser now computes SHA1 over UTF-16LE bytes.
 
-### 4.1 Adopted Database Model
+Reason:
+- this matches SQL Server `HASHBYTES('SHA1', N'...')` semantics for `NVARCHAR`
+- it keeps seeded accounts and newly created employees byte-compatible
 
-This repository uses the following logical model:
+### 3.3 Key storage
 
+- Public key: stored in `NHANVIEN.PUBKEY`
+- Private key: never stored in SQL Server
+- Private key is kept only in the current browser session and downloaded immediately as a PEM backup when a new employee is created
+- The dashboard provides explicit import, export, and clear-key controls for the current employee
+- If the matching private key is not available in the current browser session, the UI shows the encrypted state and does not invent decrypted values
+
+## 4. Database Model Used by This Application
+
+Tables used by the app:
 - `NHANVIEN(MANV, HOTEN, EMAIL, LUONG, TENDN, MATKHAU, PUBKEY)`
 - `LOP(MALOP, TENLOP, MANV)`
 - `SINHVIEN(MASV, HOTEN, NGAYSINH, DIACHI, MALOP, TENDN, MATKHAU)`
 - `HOCPHAN(MAHP, TENHP, SOTC)`
 - `BANGDIEM(MASV, MAHP, DIEMTHI)`
 
-The live `QLSVNhom` database used by this repository has a few physical-schema details that the scripts now match exactly:
-
-- `NHANVIEN.EMAIL` is `VARCHAR(20)`
-- `NHANVIEN.LUONG` is `VARBINARY(MAX)`
-- `NHANVIEN.PUBKEY` is `VARCHAR(20)`
-- `SINHVIEN.MALOP` is still used logically by the application, but the live database does not declare a foreign key from `SINHVIEN` to `LOP`
-
-### 4.2 LOP Ambiguity Resolution
-
-The lab PDF is inconsistent about `LOP`. To keep the project logically correct and compatible with question (d), this repository resolves the ambiguity as follows:
-
-- `LOP` contains only `MALOP`, `TENLOP`, `MANV`
-- `SINHVIEN.MALOP` links student to class
-- `HOCPHAN` is a separate course table
-- `BANGDIEM(MASV, MAHP, DIEMTHI)` stores one encrypted grade per student and course
-
-This assumption is used consistently in:
-
-- SQL scripts
-- stored procedures
-- backend repositories and services
-- frontend flows
-
-## 5. Security and Crypto Rules
-
-### 5.1 Password Hashing
-
-- Employee login uses `MANV + MATKHAU`
-- SQL Server verifies passwords with `HASHBYTES('SHA1', @MATKHAU)`
-- Employee and student passwords are stored as SHA1 hashes
-- Plaintext passwords are not returned by the backend
-
-### 5.2 Grade Encryption
-
-- `BANGDIEM.DIEMTHI` is stored as `VARBINARY`
-- Grade encryption is done inside SQL Server, not in Java or JavaScript
-- `SP_UPSERT_GRADE` looks up `NHANVIEN.PUBKEY`
-- `SP_UPSERT_GRADE` encrypts with `ENCRYPTBYASYMKEY(ASYMKEY_ID(PUBKEY), ...)`
-- The public key used is always tied to the currently logged-in employee
-
-Compatibility note for the real SQL Server instance:
-
-- The target SQL Server 2022 instance rejects `RSA_512` and `RSA_1024` in `CREATE ASYMMETRIC KEY`
-- The seed script therefore creates `RSA_2048` asymmetric keys while preserving the required SQL Server public-key encryption flow
-
-## 6. Prerequisites
-
-Install the following before setup:
-
-- Java 17 or newer
-- IntelliJ IDEA
-- SQL Server 2019+ or SQL Server Express
-- SQL Server Management Studio (recommended)
-- Internet access for Maven dependency download on first run
-
-Optional:
-
-- Maven installed globally
-
-Not required:
-
-- Node.js
-- Docker
-- Gradle
-- React/Vue/Angular
-
-## 7. Step-by-Step Setup
-
-### Step 1. Open the Project
-
-If you already have the repository locally, go to the project root:
-
-```bash
-cd /path/to/CSC15002-Database-Security-Stored-Procedure
-```
-
-If you are opening it in IntelliJ IDEA:
-
-1. Start IntelliJ IDEA.
-2. Choose `Open`.
-3. Select the project root folder.
-4. Wait for IntelliJ to import `pom.xml`.
-
-### Step 2. Verify Java Version
-
-Check the Java version in your terminal:
-
-```bash
-java -version
-./mvnw -version
-```
-
-You must see Java 17 or newer.
-
-If needed on macOS:
-
-```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-export PATH="$JAVA_HOME/bin:$PATH"
-```
-
-Then verify again:
-
-```bash
-java -version
-./mvnw -version
-```
-
-### Step 3. Start SQL Server
-
-Make sure your SQL Server instance is running and reachable.
-
-Configured SQL Server connection used by this project:
-
-- host: `100.106.171.100`
-- port: `1433`
-- database: `QLSVNhom`
-- SQL login: `23127187`
-- SQL password: `23127187`
-- `trustServerCertificate=true`
-
-### Step 4. Run Database Scripts in Order
-
-Open SQL Server Management Studio and execute these scripts in the exact order below:
-
-1. [database/01_create_database.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/01_create_database.sql)
-2. [database/02_create_tables.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/02_create_tables.sql)
-3. [database/03_seed_data.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/03_seed_data.sql)
-4. [database/04_stored_procedures_part_c_support.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/04_stored_procedures_part_c_support.sql)
-5. [database/05_stored_procedures_part_d.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/05_stored_procedures_part_d.sql)
-
-If your current `QLSVNhom` database already contains only question (a) and (b) schema objects, the minimum required order to fix login and make the web app usable is:
-
-1. [database/03_seed_data.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/03_seed_data.sql)
-2. [database/04_stored_procedures_part_c_support.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/04_stored_procedures_part_c_support.sql)
-3. [database/05_stored_procedures_part_d.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/05_stored_procedures_part_d.sql)
-
-Critical note:
-
-- `SP_LOGIN` is created in `05_stored_procedures_part_d.sql`
-- If the app shows `Could not find stored procedure 'SP_LOGIN'`, then `05_stored_procedures_part_d.sql` has not been executed on `QLSVNhom`
-
-If your lab database `QLSVNhom` already exists and question (a) and (b) are complete, you can start from:
-
-1. [database/03_seed_data.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/03_seed_data.sql)
-2. [database/04_stored_procedures_part_c_support.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/04_stored_procedures_part_c_support.sql)
-3. [database/05_stored_procedures_part_d.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/05_stored_procedures_part_d.sql)
-
-What these scripts do:
-
-- `01`: creates database `QLSVNhom` and the database master key
-- `02`: creates tables and live-database constraints matching the real `QLSVNhom` schema
-- `03`: clears existing table data, inserts deterministic seed data, creates employee asymmetric keys, and inserts demo encrypted grades
-- `04`: provides support procedures for earlier lab parts
-- `05`: creates the question (d) stored procedures used by this web app, including `SP_LOGIN`
-
-Important:
-
-- `03_seed_data.sql` is rerunnable and deletes existing rows from `BANGDIEM`, `SINHVIEN`, `HOCPHAN`, `LOP`, and `NHANVIEN` before reseeding
-- `03_seed_data.sql` creates `PUBKEY_NV001` and `PUBKEY_NV002` on the target server
-
-### Step 5. Configure Database Connection
-
-Open [application.properties](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/src/main/resources/application.properties) and update these values:
-
-```properties
-spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:sqlserver://100.106.171.100:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=true}
-spring.datasource.username=${SPRING_DATASOURCE_USERNAME:23127187}
-spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:23127187}
-spring.datasource.driver-class-name=com.microsoft.sqlserver.jdbc.SQLServerDriver
-```
-
-A template is also provided at:
-
-- [application-example.properties](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/src/main/resources/application-example.properties)
-
-The repository already ships with these real values as defaults, so you can run it immediately unless you explicitly want to override them.
-
-### Step 6. Run Tests
-
-Run the lightweight backend tests:
-
-```bash
-./mvnw test
-```
-
-These tests do not require a live SQL Server instance.
-
-### Step 7. Start the Application Locally
-
-Run the app:
-
-```bash
-./mvnw spring-boot:run
-```
-
-When startup succeeds, open:
-
-```text
-http://localhost:8081
-```
-
-The root path redirects to:
-
-```text
-http://localhost:8081/login.html
-```
-
-## 8. Running from IntelliJ IDEA
-
-### Step 1. Ensure Project SDK Is Correct
-
-In IntelliJ IDEA:
-
-1. Open `File > Project Structure`
-2. Set `Project SDK` to Java 17 or newer
-3. Set `Project language level` to match the selected JDK
-
-### Step 2. Ensure Maven Uses Java 17+
-
-In IntelliJ IDEA:
-
-1. Open `Settings > Build, Execution, Deployment > Build Tools > Maven`
-2. Set Maven JDK to Java 17 or newer
-
-### Step 3. Run the Main Class
-
-Run:
-
-- [DbSecurityApplication.java](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/src/main/java/com/lab3/dbsecurity/DbSecurityApplication.java)
-
-## 9. Sample Accounts
-
-Use these employee accounts after seeding the database:
-
-| MANV | Password | Managed classes | Public key |
-|---|---|---|---|
-| `NV001` | `nv001pass` | `L001`, `L002` | `PUBKEY_NV001` |
-| `NV002` | `nv002pass` | `L003`, `L004` | `PUBKEY_NV002` |
-
-Seeded data summary:
-
-- `NHANVIEN`: 2 employees
-- `LOP`: 4 classes
-- `SINHVIEN`: 12 students
-- `HOCPHAN`: 5 courses
-- `BANGDIEM`: 8 encrypted demo grade rows
-- seeded student password: `sv@123`
-
-Reference usage note:
-
-- The bundled `Lab-3-c-sharp` repository was used only as a reference for sample data shape, account patterns, and encryption seeding style.
-- The current Spring Boot repository and the real database name `QLSVNhom` are the source of truth.
-
-## 10. Step-by-Step Feature Walkthrough
-
-### 10.1 Login
-
-1. Open `/login.html`
-2. Enter `MANV`
-3. Enter `MATKHAU`
-4. Submit login form
-5. The app creates an HTTP session if credentials are correct
-
-### 10.2 Dashboard
-
-1. After login, the app opens `dashboard.html`
-2. The page loads employee info from `/api/auth/me`
-3. The page shows class count, student count, course count, and `PUBKEY`
-
-### 10.3 Class Management
-
-1. Open `classes.html`
-2. View only classes owned by the logged-in employee
-3. Create a new class
-4. Update a class name
-5. Delete a class if it has no students
-
-### 10.4 Student Management
-
-1. Open a class from the class list
-2. View students in that class only
-3. Add a student to that class
-4. Update student information
-5. Delete a student from that class
-
-### 10.5 Grade Entry
-
-1. Open a student from the student list
-2. Choose a course
-3. Enter `DIEMTHI`
-4. Save the grade
-5. SQL Server encrypts the grade before storage
-
-## 11. Build the Deployable JAR
-
-To create a runnable JAR:
-
-```bash
-./mvnw clean package
-```
-
-After a successful build, the JAR will be created in `target/`.
-
-Expected file name:
-
-```text
-target/dbsecurity-1.0.0.jar
-```
-
-## 12. Step-by-Step Deployment
-
-This project is a standard Spring Boot monolith. The simplest deployment is to build the JAR and run it on a machine that can access SQL Server.
-
-### 12.1 Deployment Requirements
-
-The target machine must have:
-
-- Java 17 or newer
-- network access to the SQL Server instance
-- the correct database scripts already executed on SQL Server
-- an `application.properties` file with valid DB credentials
-
-### 12.2 Deployment Steps
-
-#### Step 1. Build the JAR
-
-On the build machine:
-
-```bash
-./mvnw clean package
-```
-
-#### Step 2. Copy the JAR to the Server
-
-Copy this file to the deployment machine:
-
-```text
-target/dbsecurity-1.0.0.jar
-```
-
-#### Step 3. Prepare Configuration on the Server
-
-Create or copy an `application.properties` file for the server environment.
-
-Minimum required properties:
-
-```properties
-server.port=8080
-spring.datasource.url=${SPRING_DATASOURCE_URL:jdbc:sqlserver://100.106.171.100:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=true}
-spring.datasource.username=${SPRING_DATASOURCE_USERNAME:23127187}
-spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:23127187}
-spring.datasource.driver-class-name=com.microsoft.sqlserver.jdbc.SQLServerDriver
-```
-
-#### Step 4. Start the Application on the Server
-
-If the configuration file is next to the JAR in the same folder:
-
-```bash
-java -jar dbsecurity-1.0.0.jar
-```
-
-If the configuration file is in a separate directory:
-
-```bash
-java -jar dbsecurity-1.0.0.jar --spring.config.location=file:./application.properties
-```
-
-#### Step 5. Verify the Deployment
-
-Open the deployed URL:
-
-```text
-http://<server-host>:8080
-```
-
-Then verify:
-
-- login page loads
-- employee login works
-- class list loads
-- student management works
-- grade entry saves encrypted data
-
-## 13. Deployment Options
-
-### Option A. Run on a Different Port
-
-If `8080` is already occupied:
-
-```bash
-java -jar dbsecurity-1.0.0.jar --server.port=8081
-```
-
-Or with Maven during local testing:
-
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
-```
-
-### Option B. Run in Background on Linux/macOS
-
-```bash
-nohup java -jar dbsecurity-1.0.0.jar > app.log 2>&1 &
-```
-
-### Option C. Run as a systemd Service on Linux
-
-Example service file:
-
-```ini
-[Unit]
-Description=Lab 3 Question D Spring Boot App
-After=network.target
-
-[Service]
-User=your-user
-WorkingDirectory=/opt/dbsecurity
-ExecStart=/usr/bin/java -jar /opt/dbsecurity/dbsecurity-1.0.0.jar --spring.config.location=file:/opt/dbsecurity/application.properties
-SuccessExitStatus=143
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Then:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable dbsecurity
-sudo systemctl start dbsecurity
-sudo systemctl status dbsecurity
-```
-
-## 14. API Summary
-
-### Authentication
-
-- `POST /api/auth/login`
-- `POST /api/auth/logout`
-- `GET /api/auth/me`
-
-### Class Management
-
-- `GET /api/classes`
-- `POST /api/classes`
-- `PUT /api/classes/{malop}`
-- `DELETE /api/classes/{malop}`
-
-### Student Management
-
-- `GET /api/classes/{malop}/students`
-- `POST /api/classes/{malop}/students`
-- `PUT /api/classes/{malop}/students/{masv}`
-- `DELETE /api/classes/{malop}/students/{masv}`
-
-### Courses and Grades
-
-- `GET /api/courses`
-- `GET /api/grades?masv=...`
-- `POST /api/grades`
-
-## 15. Main Stored Procedures Used by the Web App
-
-### Authentication
-
+Lab 4 storage rules:
+- `NHANVIEN.LUONG`: client-encrypted ciphertext in `VARBINARY(MAX)`
+- `NHANVIEN.MATKHAU`: client-generated SHA1 hash bytes in `VARBINARY(MAX)`
+- `NHANVIEN.PUBKEY`: client-generated public key in single-line PEM format
+- `BANGDIEM.DIEMTHI`: client-encrypted ciphertext in `VARBINARY(MAX)`
+
+## 5. SQL Scripts
+
+Files:
+- `database/01_create_database.sql`
+- `database/02_create_tables.sql`
+- `database/03_seed_data.sql`
+- `database/04_stored_procedures_part_c_support.sql`
+- `database/05_stored_procedures_part_d.sql`
+- `database/06_lab4_client_side_crypto_upgrade.sql`
+
+### 5.1 When to use each script
+
+Use this path if you already have the Lab 3 database and want to upgrade it to Lab 4:
+1. `database/06_lab4_client_side_crypto_upgrade.sql`
+2. `database/03_seed_data.sql`
+3. `database/04_stored_procedures_part_c_support.sql`
+4. `database/05_stored_procedures_part_d.sql`
+
+Use this path if you want a clean rebuild from scratch:
+1. `database/01_create_database.sql`
+2. `database/02_create_tables.sql`
+3. `database/03_seed_data.sql`
+4. `database/04_stored_procedures_part_c_support.sql`
+5. `database/05_stored_procedures_part_d.sql`
+
+### 5.2 What the scripts do
+
+- `01`: creates `QLSVNhom`
+- `02`: creates the Lab 4-compatible schema
+- `03`: loads sample employees, classes, students, and courses
+- `04`: keeps support procedures for earlier lab parts
+- `05`: creates the Lab 4 procedures used by the web app
+- `06`: upgrades an existing Lab 3 database to the Lab 4 column sizes/types without deleting existing grade rows
+
+## 6. Stored Procedures Used by the Web App
+
+Authentication and employee procedures:
 - `SP_LOGIN`
 - `SP_GET_CURRENT_EMPLOYEE`
+- `SP_INS_PUBLIC_ENCRYPT_NHANVIEN`
+- `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN`
 
-### Class Management
-
+Class procedures:
 - `SP_GET_CLASSES_BY_MANV`
 - `SP_INSERT_CLASS`
 - `SP_UPDATE_CLASS`
 - `SP_DELETE_CLASS`
 
-### Student Management
-
+Student procedures:
 - `SP_GET_STUDENTS_BY_MALOP`
 - `SP_INSERT_STUDENT`
 - `SP_UPDATE_STUDENT`
 - `SP_DELETE_STUDENT`
 
-### Courses and Grades
-
+Course and grade procedures:
 - `SP_GET_ALL_COURSES`
 - `SP_GET_GRADES_BY_MASV`
 - `SP_UPSERT_GRADE`
-- `SP_DECRYPT_GRADE`
 
-## 16. Troubleshooting
+Lab 4 rules enforced by these procedures:
+- SQL no longer performs RSA encryption or decryption for employee salary or grades
+- SQL stores client-generated ciphertext directly
+- SQL returns ciphertext directly
+- Ownership checks still run in SQL for class, student, and grade access
 
-### 16.1 Java Version Error
+## 7. Real Environment Configuration
 
-If you see an error like this:
+Default datasource settings in this repository:
+- Host: `100.106.171.100`
+- Port: `1433`
+- Database: `QLSVNhom`
+- Username: `23127187`
+- Password: `23127187`
+- `encrypt=true`
+- `trustServerCertificate=true`
 
-```text
-... compiled by a more recent version of the Java Runtime ...
+Default JDBC URL:
+```properties
+jdbc:sqlserver://100.106.171.100:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=true
 ```
 
-then Maven or IntelliJ is still using the wrong JDK.
+Files:
+- `src/main/resources/application.properties`
+- `src/main/resources/application-example.properties`
 
-Check:
+You can override them with standard Spring environment variables:
+- `SPRING_DATASOURCE_URL`
+- `SPRING_DATASOURCE_USERNAME`
+- `SPRING_DATASOURCE_PASSWORD`
 
+## 8. Seed Data
+
+Seeded employee accounts:
+- `NV001 / nv001pass`
+- `NV002 / nv002pass`
+
+Seeded classes:
+- `L001`, `L002` owned by `NV001`
+- `L003`, `L004` owned by `NV002`
+
+Seeded students:
+- `SV001` to `SV012`
+
+Seeded courses:
+- `HP001` Database Fundamentals
+- `HP002` Database Security
+- `HP003` Java Programming
+- `HP004` Computer Networks
+- `HP005` Operating Systems
+
+Important note about seeded employees:
+- the repository seeds only public keys for `NV001` and `NV002`
+- their private keys are not available in your browser
+- you can sign in with them and use the app
+- but salary and grade decryption for those seeded users will remain unavailable unless you have the matching private key
+- to see successful client-side decryption in the UI, create a new employee in the same browser session
+
+## 9. How Lab 4 Works in This App
+
+### 9.1 Employee login
+- user enters `MANV` and plaintext password in the browser
+- browser hashes the password with SHA1
+- backend sends the hash bytes to `SP_LOGIN`
+- SQL compares stored hash bytes directly
+
+### 9.2 Employee creation
+When creating a new employee:
+- browser generates an RSA-OAEP 2048 key pair
+- browser hashes the password with SHA1
+- browser encrypts salary using the generated public key
+- backend calls `SP_INS_PUBLIC_ENCRYPT_NHANVIEN`
+- SQL stores `LUONG`, `MATKHAU`, and `PUBKEY` exactly as received
+- browser keeps the private key only for the current session and downloads a PEM backup
+
+### 9.3 Employee load
+When loading employee information:
+- SQL returns encrypted `LUONG`
+- browser decrypts it only if the matching private key exists in the current browser session
+
+### 9.4 Class and student management
+- an employee sees only classes owned by that employee
+- an employee can add, update, and delete only students in owned classes
+- student passwords are hashed with SHA1 in the browser before create/update requests are submitted
+- enforcement exists in UI flow, backend services, and SQL stored procedures
+
+### 9.5 Grade entry
+- browser encrypts `DIEMTHI` using the signed-in employee public key
+- backend sends ciphertext bytes to `SP_UPSERT_GRADE`
+- SQL stores ciphertext directly in `BANGDIEM.DIEMTHI`
+- browser decrypts after loading only if the matching private key exists in the current browser session
+
+## 10. How to Run the SQL Scripts
+
+### 10.1 Using SQL Server Management Studio
+Connect with:
+- Server: `100.106.171.100,1433`
+- Authentication: SQL Server Authentication
+- Username: `23127187`
+- Password: `23127187`
+
+Then open and execute the scripts in the order listed in section 5.
+
+### 10.2 Using `sqlcmd`
+Upgrade existing Lab 3 database:
 ```bash
-java -version
-./mvnw -version
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/06_lab4_client_side_crypto_upgrade.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/04_stored_procedures_part_c_support.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
 ```
 
-Set Java 17+ on macOS:
-
+Clean rebuild:
 ```bash
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/01_create_database.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/02_create_tables.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/04_stored_procedures_part_c_support.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
+```
+
+## 11. How to Run the Application
+
+Prerequisites:
+- Java 17 or newer
+- Maven Wrapper included in the repo
+- SQL scripts already executed
+
+Set Java:
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 21 2>/dev/null || /usr/libexec/java_home -v 17)
 export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
-### 16.2 Port 8080 Already in Use
-
-If startup fails with:
-
-```text
-Port 8080 was already in use
-```
-
-Find the process:
-
+Compile:
 ```bash
-lsof -nP -iTCP:8080 -sTCP:LISTEN
+./mvnw -q -DskipTests compile
 ```
 
-Kill it:
-
+Run tests:
 ```bash
-kill -9 <PID>
+./mvnw -q -Dmaven.repo.local=/tmp/codex-m2 test
 ```
 
-Or run this app on another port:
-
+Start the app:
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+./mvnw -Dmaven.repo.local=/tmp/codex-m2 spring-boot:run
 ```
 
-### 16.3 Cannot Connect to SQL Server
+If `8081` is already in use:
+```bash
+./mvnw -Dmaven.repo.local=/tmp/codex-m2 spring-boot:run -Dspring-boot.run.arguments=--server.port=8082
+```
 
-Check these items:
+Open:
+- `http://localhost:8081/login.html`
+- or `http://localhost:8082/login.html` if you changed the port
 
-- SQL Server service is running
-- hostname and port are correct
-- username and password are correct
-- firewall allows the connection
-- `application.properties` matches the actual SQL Server instance
-- all SQL scripts ran successfully
+## 12. IntelliJ IDEA
 
-### 16.4 Login Fails for All Accounts
+Open the repository root as a Maven project.
 
-Check:
+Recommended settings:
+- Project SDK: Java 17+
+- Maven JDK: Java 17+
+- Main class: `com.lab3.dbsecurity.DbSecurityApplication`
 
-- `03_seed_data.sql` was executed
-- `05_stored_procedures_part_d.sql` was executed
-- you are logging in with `MANV`, not `TENDN`
-- sample account passwords were not changed
+## 13. Manual Smoke Test Checklist
 
-### 16.5 Error: Could Not Find Stored Procedure `SP_LOGIN`
+### 13.1 Seeded login
+1. Open `login.html`
+2. Sign in with `NV001 / nv001pass`
+3. Confirm class list loads for `L001`, `L002`
 
-Cause:
+### 13.2 Employee creation
+1. Open Employee Management
+2. Create a new employee
+3. Confirm:
+   - private key is downloaded
+   - private key is available in the current browser session
+   - employee appears in the employee list
 
-- the database has only question (a) and (b) schema objects
-- `05_stored_procedures_part_d.sql` was never executed on `QLSVNhom`
+### 13.3 Salary decryption
+1. Sign in as the newly created employee
+2. Open Dashboard
+3. Confirm salary is decrypted in the browser
 
-Fix:
+### 13.4 Class management
+1. Create a new class as the new employee
+2. Confirm only the owner can see and modify it
 
-1. Run [database/03_seed_data.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/03_seed_data.sql)
-2. Run [database/04_stored_procedures_part_c_support.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/04_stored_procedures_part_c_support.sql)
-3. Run [database/05_stored_procedures_part_d.sql](/Volumes/SS990PRO/HCMUS/3_Knowledge_Engineering/CSC15002-Database_Security/Lab3/CSC15002-Database-Security-Stored-Procedure/database/05_stored_procedures_part_d.sql)
-4. Restart the Spring Boot app
+### 13.5 Student restriction by class owner
+1. Add a student to the new class
+2. Try to add or view that class as a different employee
+3. Confirm the request is rejected
 
-## 17. Manual Verification Checklist
+### 13.6 Grade entry
+1. Enter a grade for the new student
+2. Confirm `BANGDIEM.DIEMTHI` stores ciphertext, not plaintext
+3. Reload the grade page
+4. Confirm the grade decrypts only when the matching private key is available
 
-### Authentication
+## 14. SQL Profiler Guidance
 
-- [ ] Login with `NV001 / nv001pass`
-- [ ] Login with `NV002 / nv002pass`
-- [ ] Wrong password returns a clear error
-- [ ] Non-existent `MANV` returns a clear error
-- [ ] Logout clears the session
+SQL Profiler was not run in this environment, so no profiler evidence is claimed here.
 
-### Class Management
+To verify the grade-entry flow manually:
+1. Open SQL Server Profiler on the SQL Server host
+2. Trace these events:
+   - `RPC:Completed`
+   - `SP:StmtCompleted`
+   - `SQL:BatchCompleted`
+   - optionally `Exception`
+3. Filter by database `QLSVNhom`
+4. In the web app, enter a grade
+5. Confirm you see execution of `SP_UPSERT_GRADE`
+6. Confirm the stored parameter for `@DIEMTHI` is binary ciphertext, not plaintext score text
 
-- [ ] `NV001` sees only `L001`, `L002`
-- [ ] `NV002` sees only `L003`, `L004`
-- [ ] Create class works
-- [ ] Update class works
-- [ ] Delete class is blocked when students still exist
+Expected conclusion:
+- the browser encrypts the grade before submission
+- SQL Server receives ciphertext bytes
+- SQL Server stores ciphertext bytes directly in `BANGDIEM.DIEMTHI`
+- no SQL-side RSA encryption or decryption occurs in the Lab 4 grade flow
 
-### Student Management
+## 15. Files Changed for Lab 4
 
-- [ ] Student list loads by selected class
-- [ ] Add student works only for owned class
-- [ ] Update student works only for owned class
-- [ ] Delete student works only for owned class
-- [ ] Cross-class or cross-owner changes are rejected
+Key backend changes:
+- `src/main/java/com/lab3/dbsecurity/repository/AuthRepository.java`
+- `src/main/java/com/lab3/dbsecurity/service/AuthService.java`
+- `src/main/java/com/lab3/dbsecurity/repository/EmployeeRepository.java`
+- `src/main/java/com/lab3/dbsecurity/service/EmployeeService.java`
+- `src/main/java/com/lab3/dbsecurity/controller/EmployeeController.java`
+- `src/main/java/com/lab3/dbsecurity/repository/GradeRepository.java`
+- `src/main/java/com/lab3/dbsecurity/service/GradeService.java`
+- `src/main/java/com/lab3/dbsecurity/controller/GradeController.java`
+- `src/main/java/com/lab3/dbsecurity/util/BinaryCodec.java`
+- DTO/model updates under `dto/` and `model/`
 
-### Grade Entry
+Key frontend changes:
+- `src/main/resources/static/login.html`
+- `src/main/resources/static/dashboard.html`
+- `src/main/resources/static/employees.html`
+- `src/main/resources/static/grades.html`
+- `src/main/resources/static/assets/js/crypto.js`
+- `src/main/resources/static/assets/js/employees.js`
+- `src/main/resources/static/assets/js/grades.js`
+- `src/main/resources/static/assets/js/dashboard.js`
 
-- [ ] Grade entry works only for students in owned classes
-- [ ] Invalid grades are rejected
-- [ ] `DIEMTHI` is stored as encrypted binary
-- [ ] Grade display page never exposes plaintext stored values
+Key SQL changes:
+- `database/02_create_tables.sql`
+- `database/03_seed_data.sql`
+- `database/04_stored_procedures_part_c_support.sql`
+- `database/05_stored_procedures_part_d.sql`
+- `database/06_lab4_client_side_crypto_upgrade.sql`
 
-## 18. Notes for Submission
+## 16. Verified During Implementation
 
-This repository intentionally stays close to the lab spec.
+The following were verified against the real SQL Server and the running application:
+- `SP_LOGIN` works for seeded accounts after client-side SHA1 compatibility was aligned
+- employee creation stores client-encrypted salary and client-generated public key
+- employee login works for a newly created employee
+- salary decryption works on the client with the matching private key
+- class creation works for the logged-in employee
+- student creation works only for the class owner
+- cross-employee student modification is rejected by the server/procedure path
+- grade entry stores ciphertext in SQL Server
+- fetched grade ciphertext decrypts correctly on the client with the matching private key
+- encrypted database fields are stored as ciphertext bytes, not plaintext values
 
-What it does not replace:
+## 17. Remaining Limitations
 
-- no React/Vue/Angular frontend
-- no JPA/Hibernate replacing stored procedure logic
-- no alternative crypto model replacing SHA1 or SQL Server asymmetric-key encryption
-- no unnecessary microservice split
+- Seeded employees `NV001` and `NV002` do not have private keys in your browser, so their encrypted salary and grades cannot be decrypted in the UI unless you import the matching private key from elsewhere.
+- The older Part C support procedures in `database/04_stored_procedures_part_c_support.sql` still accept plaintext student passwords because they are legacy lab procedures outside the Lab 4 web UI flow. The Lab 4 web app itself hashes student passwords in the browser before create/update requests.
+- `06_lab4_client_side_crypto_upgrade.sql` preserves existing `BANGDIEM` rows. Older Lab 3 grade ciphertext may remain undecryptable in the Lab 4 browser flow until those grades are re-entered.

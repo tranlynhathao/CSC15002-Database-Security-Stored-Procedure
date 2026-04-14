@@ -1,24 +1,27 @@
 -- ============================================================
 -- 03_seed_data.sql
--- CSC15002 - Database Security Lab 3 - Question D
+-- CSC15002 - Database Security Lab 4
 --
--- Purpose:
--- - Seed deterministic demo data for the Spring Boot web app
--- - Create the employee asymmetric keys required for grade encryption
--- - Keep the script rerunnable on the live QLSVNhom schema
---
--- Important live-schema notes:
--- - NHANVIEN.EMAIL is VARCHAR(20), so seed emails must stay short
--- - NHANVIEN.LUONG is VARBINARY(MAX), so salary is stored as ASCII bytes
--- - SQL Server 2022 on the target server rejects RSA_512/RSA_1024 for
---   CREATE ASYMMETRIC KEY, so the script uses RSA_2048 while keeping the
---   required SQL Server asymmetric-key encryption flow intact
+-- Seed data for the upgraded Lab 4 application.
+-- Employee passwords are stored as SHA1 hashes.
+-- Employee salaries are already RSA-encrypted before insertion.
+-- Public keys below are real client-style RSA 2048 public keys in single-line PEM form.
 -- ============================================================
 
 USE QLSVNhom;
 GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 BEGIN TRY
+    DECLARE @PubNv001 VARCHAR(500) = '-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy9aYkaSE0xMcU8ZRmjd7JhTN2CHm6bdziq9yKb7rNvz0gIVD6sX70tZOpIGxwJ1BEHNTdjvOMbu5VZ2K0A0rWlG1wt6eg5AcQHmcjve2G77ZjN1kqb2KnYrc0GlBBSbCxjvvfbn2otJTrYA+llMx41KsIXUTNOSa5lFFC/2wgehL4bHNVb6YDWiVrwrk2ZGla8wAJFSDFWqVYxqIQ+t7DGnT/2uyKpIqbNLDLiURgoCPV/S0UTI1jE7yXvVFceWqk3OxjovUMY5lA3K6aXdDY20vzMXLO+ULEBtwXAvVoYoXnEKBcNQfa+iJ56RpiPJAAp7yxD7o84d1ijDXdADkxQIDAQAB-----END PUBLIC KEY-----';
+    DECLARE @PubNv002 VARCHAR(500) = '-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoi8rrKjVJD0Imdb37LbAiwFwZ3yIj+3lv+y3GEMHd5dWb6ED7nOedMcNQ24uUyc/kwehf1BhNZ9kyf2CSHjjBW+Lph6NJYA+GyytQxhwUSDDuZH3WfliHOvkp1l6Ul/uO587aikl9gHTc/2Gvgxk0XKy5qKiRBdP4SYLmdDoSnzInR7JCSZF6+YHMUJaNvMY0wAvlgV/6N/bDQZCiH7LmCh0zR4ntBMsn6L3lk+4sE3Vs4GMDnuRah8fIFzkw0BMSgN/O7PuhH4kHLcEBSyyZ4FWth/NUf2iV9qXqe4sC3yX5DHKekSKE4ES/g9E5yfV2aWZJNNClKpndWJD+yujbQIDAQAB-----END PUBLIC KEY-----';
+    DECLARE @LuongNv001B64 VARCHAR(MAX) = 'f42aOuAlAdV9mNP5dNF6w3eNfmAzuVKlPMN/vaHTuWFz9TBXpJz+agS0eULETuvc9KAQi3mb2sXTn+P+bFFzGJrMJUEDyt4GlrgY4feUS3a7rjS6GpWlt6Dw+qIbK7X0KcHAqUSoAP+MvqyE3niY6M3fJQLcTIvrpbF5gUNvEWACp1fnjBm1+WdknVDClAMhe8hDDbVY3hloOwGughHbC9ocQQORPuWd4x3BcMVUo4xC+LZxYj6yCw7O8RLjBsWKFQbtouRuH0nsR0moTFDBzO4C76Lzogi1PsAKnvgTjFg0mRKkMX3FM12Bi0efPQ64QlUA9UYW57h9U6DIAtaBsg==';
+    DECLARE @LuongNv002B64 VARCHAR(MAX) = 'XqAZdGv68rw3cpQwFTugpmBXCIHF1HG3XUR+f7/kh09pxlsoyTO+WdAiZt0n6juiPvPRB26CVAArO5/GkkJXNaqB1yLkJKcPE6f+A0Pp8ePT//yTUvTz6ku6ZKaRtAkxMtsxtmXMwOffeQTGfQpYkx/Af8h2NN2Bmqhq3lFNGSogTltHPzLyPUsHJuxRmM4YvQcJmT6+2pSiJkNVqjC8TxcG5cT9FRvvBwgJNcND77Ol3bh5nntSUJbiALmrrU2y5ylWKmANx8+u1kgsHE0nCcOBfqrUUZO+y4s0Bac6Tb4DooHKDbB1fIMikCggrHdT4ZTtZr/I3uZkg3MIJuEa4Q==';
+    DECLARE @LuongNv001 VARBINARY(MAX) = CAST(N'' AS XML).value('xs:base64Binary(sql:variable("@LuongNv001B64"))', 'VARBINARY(MAX)');
+    DECLARE @LuongNv002 VARBINARY(MAX) = CAST(N'' AS XML).value('xs:base64Binary(sql:variable("@LuongNv002B64"))', 'VARBINARY(MAX)');
+
     BEGIN TRANSACTION;
 
     DELETE FROM BANGDIEM;
@@ -27,40 +30,10 @@ BEGIN TRY
     DELETE FROM LOP;
     DELETE FROM NHANVIEN;
 
-    COMMIT TRANSACTION;
-END TRY
-BEGIN CATCH
-    IF @@TRANCOUNT > 0
-        ROLLBACK TRANSACTION;
-    THROW;
-END CATCH;
-GO
-
-IF EXISTS (SELECT 1 FROM sys.asymmetric_keys WHERE name = N'PUBKEY_NV001')
-    DROP ASYMMETRIC KEY PUBKEY_NV001;
-GO
-
-CREATE ASYMMETRIC KEY PUBKEY_NV001
-WITH ALGORITHM = RSA_2048
-ENCRYPTION BY PASSWORD = N'Lab3AsymKey@2026';
-GO
-
-IF EXISTS (SELECT 1 FROM sys.asymmetric_keys WHERE name = N'PUBKEY_NV002')
-    DROP ASYMMETRIC KEY PUBKEY_NV002;
-GO
-
-CREATE ASYMMETRIC KEY PUBKEY_NV002
-WITH ALGORITHM = RSA_2048
-ENCRYPTION BY PASSWORD = N'Lab3AsymKey@2026';
-GO
-
-BEGIN TRY
-    BEGIN TRANSACTION;
-
     INSERT INTO NHANVIEN (MANV, HOTEN, EMAIL, LUONG, TENDN, MATKHAU, PUBKEY)
     VALUES
-        ('NV001', N'Andrew Carter', 'a.carter@hcmus.vn', CONVERT(VARBINARY(MAX), '15000000'), N'andrewCarter', HASHBYTES('SHA1', N'nv001pass'), 'PUBKEY_NV001'),
-        ('NV002', N'Bella Morgan', 'b.morgan@hcmus.vn', CONVERT(VARBINARY(MAX), '16000000'), N'bellaMorgan', HASHBYTES('SHA1', N'nv002pass'), 'PUBKEY_NV002');
+        ('NV001', N'Andrew Carter', 'a.carter@hcmus.vn', @LuongNv001, N'andrewCarter', HASHBYTES('SHA1', N'nv001pass'), @PubNv001),
+        ('NV002', N'Bella Morgan', 'b.morgan@hcmus.vn', @LuongNv002, N'bellaMorgan', HASHBYTES('SHA1', N'nv002pass'), @PubNv002);
 
     INSERT INTO LOP (MALOP, TENLOP, MANV)
     VALUES
@@ -92,47 +65,34 @@ BEGIN TRY
         (N'SV011', N'Katie Reed', '2002-06-19', N'Dong Nai', N'L004', N'katieReed', HASHBYTES('SHA1', N'sv@123')),
         (N'SV012', N'Liam Cooper', '2001-10-30', N'Binh Thuan', N'L004', N'liamCooper', HASHBYTES('SHA1', N'sv@123'));
 
-    INSERT INTO BANGDIEM (MASV, MAHP, DIEMTHI)
-    VALUES
-        (N'SV001', 'HP001', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV001'), CONVERT(VARBINARY(50), '8.50'))),
-        (N'SV001', 'HP002', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV001'), CONVERT(VARBINARY(50), '7.75'))),
-        (N'SV004', 'HP003', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV001'), CONVERT(VARBINARY(50), '9.00'))),
-        (N'SV005', 'HP005', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV001'), CONVERT(VARBINARY(50), '8.25'))),
-        (N'SV007', 'HP001', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV002'), CONVERT(VARBINARY(50), '8.00'))),
-        (N'SV008', 'HP004', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV002'), CONVERT(VARBINARY(50), '7.50'))),
-        (N'SV010', 'HP002', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV002'), CONVERT(VARBINARY(50), '9.25'))),
-        (N'SV011', 'HP003', ENCRYPTBYASYMKEY(ASYMKEY_ID(N'PUBKEY_NV002'), CONVERT(VARBINARY(50), '8.75')));
+    IF (SELECT COUNT(*) FROM NHANVIEN) <> 2
+        RAISERROR(N'Seed verification failed: expected 2 employees.', 16, 1);
+
+    IF (SELECT COUNT(*) FROM LOP) <> 4
+        RAISERROR(N'Seed verification failed: expected 4 classes.', 16, 1);
+
+    IF (SELECT COUNT(*) FROM SINHVIEN) <> 12
+        RAISERROR(N'Seed verification failed: expected 12 students.', 16, 1);
+
+    IF (SELECT COUNT(*) FROM HOCPHAN) <> 5
+        RAISERROR(N'Seed verification failed: expected 5 courses.', 16, 1);
+
+    IF (SELECT COUNT(*) FROM BANGDIEM) <> 0
+        RAISERROR(N'Seed verification failed: expected 0 grade rows for Lab 4.', 16, 1);
 
     COMMIT TRANSACTION;
+
+    PRINT N'Lab 4 sample data loaded successfully on QLSVNhom.';
+    PRINT N'Seed summary: 2 employees, 4 classes, 12 students, 5 courses, 0 grade rows.';
+    PRINT N'Sample employee accounts:';
+    PRINT N'  MANV: NV001 | Password: nv001pass | Manages: L001, L002';
+    PRINT N'  MANV: NV002 | Password: nv002pass | Manages: L003, L004';
+    PRINT N'Sample student password for seeded records: sv@123';
+    PRINT N'Next required step for Lab 4: run 05_stored_procedures_part_d.sql.';
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0
         ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
-GO
-
-IF (SELECT COUNT(*) FROM NHANVIEN) <> 2
-    RAISERROR(N'Seed verification failed: expected 2 employees.', 16, 1);
-
-IF (SELECT COUNT(*) FROM LOP) <> 4
-    RAISERROR(N'Seed verification failed: expected 4 classes.', 16, 1);
-
-IF (SELECT COUNT(*) FROM SINHVIEN) <> 12
-    RAISERROR(N'Seed verification failed: expected 12 students.', 16, 1);
-
-IF (SELECT COUNT(*) FROM HOCPHAN) <> 5
-    RAISERROR(N'Seed verification failed: expected 5 courses.', 16, 1);
-
-IF (SELECT COUNT(*) FROM BANGDIEM) <> 8
-    RAISERROR(N'Seed verification failed: expected 8 encrypted grade rows.', 16, 1);
-GO
-
-PRINT N'Sample data loaded successfully on QLSVNhom.';
-PRINT N'Seed summary: 2 employees, 4 classes, 12 students, 5 courses, 8 encrypted grade rows.';
-PRINT N'Sample employee accounts:';
-PRINT N'  MANV: NV001 | Password: nv001pass | Manages: L001, L002 | PUBKEY: PUBKEY_NV001';
-PRINT N'  MANV: NV002 | Password: nv002pass | Manages: L003, L004 | PUBKEY: PUBKEY_NV002';
-PRINT N'Sample student password for seeded records: sv@123';
-PRINT N'Next required steps for the web app: run 04_stored_procedures_part_c_support.sql and 05_stored_procedures_part_d.sql.';
 GO

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Login - Grade Management System</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=3" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
   </head>
   <body>
     <div class="login-page">
@@ -12,11 +12,11 @@
         <div class="login-brand">
           <div class="login-brand-icon">GM</div>
           <h1>Grade<br />Manager</h1>
-          <p>Secure student grade management for CSC15002 · Lab 3 · Question (d)</p>
+          <p>Client-side crypto workflow for CSC15002 · Lab 4 · Database Security</p>
 
           <div class="login-brand-tags">
-            <span class="login-brand-tag">SHA-1 Passwords</span>
-            <span class="login-brand-tag">SQL Server RSA Encryption</span>
+            <span class="login-brand-tag">SHA-1 in Browser</span>
+            <span class="login-brand-tag">RSA-OAEP 2048</span>
             <span class="login-brand-tag">SQL Server</span>
             <span class="login-brand-tag">Stored Procedures</span>
           </div>
@@ -24,10 +24,10 @@
           <div class="login-brand-divider"></div>
 
           <div class="login-feature-list">
-            <div class="login-feature-item">Employee login with MANV + MATKHAU</div>
-            <div class="login-feature-item">Grades encrypted with ENCRYPTBYASYMKEY</div>
-            <div class="login-feature-item">Class ownership enforced in stored procedures</div>
-            <div class="login-feature-item">Passwords stored with HASHBYTES('SHA1', ...)</div>
+            <div class="login-feature-item">Employee login with MANV + client-side SHA1 hash</div>
+            <div class="login-feature-item">Salary encrypted in the browser before insertion</div>
+            <div class="login-feature-item">Grades encrypted in the browser before insertion</div>
+            <div class="login-feature-item">Private keys stay only in the current browser session</div>
           </div>
         </div>
       </div>
@@ -40,7 +40,7 @@
           </div>
 
           <div class="page-note" style="margin-bottom: 20px">
-            Question (d) uses <strong>MANV + MATKHAU</strong> for authentication, not <code>TENDN</code>.
+            Lab 4 keeps the <strong>MANV + MATKHAU</strong> login model, but the password is hashed with <code>SHA-1</code> in this browser before it is sent to the backend.
           </div>
 
           <div id="loginError" class="alert alert-error" style="display: none"></div>
@@ -48,26 +48,14 @@
           <form id="loginForm" autocomplete="off">
             <div class="form-group">
               <label for="manv">Employee ID (MANV)</label>
-              <input
-                type="text"
-                id="manv"
-                name="manv"
-                placeholder="Example: NV001"
-                autocomplete="username"
-                required />
+              <input type="text" id="manv" name="manv" placeholder="Example: NV001" autocomplete="username" required />
               <div class="field-help">Use a seeded employee ID such as NV001.</div>
             </div>
 
             <div class="form-group" style="margin-bottom: 24px">
               <label for="matkhau">Password</label>
-              <input
-                type="password"
-                id="matkhau"
-                name="matkhau"
-                placeholder="Enter password"
-                autocomplete="current-password"
-                required />
-              <div class="field-help">Validated in SQL Server with HASHBYTES('SHA1', MATKHAU).</div>
+              <input type="password" id="matkhau" name="matkhau" placeholder="Enter password" autocomplete="current-password" required />
+              <div class="field-help">The plaintext password is converted to a SHA1 hex digest in this browser before login.</div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginBtn">Sign in</button>
@@ -100,14 +88,15 @@
           </div>
 
           <div class="login-form-footer">
-            CSC15002 · Database Security · Lab 3 · Question (d)<br />
-            SHA-1 Passwords &middot; SQL Server RSA Grades &middot; Spring Boot + SQL Server
+            CSC15002 · Database Security · Lab 4<br />
+            Client-side SHA-1 &middot; Client-side RSA &middot; Spring Boot + SQL Server
           </div>
         </div>
       </div>
     </div>
 
     <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/crypto.js"></script>
     <script>
       document.addEventListener("DOMContentLoaded", async () => {
         try {
@@ -151,15 +140,16 @@
           loginButton.innerHTML = '<span class="spinner"></span> Signing in...';
 
           try {
-            const response = await api.post("/api/auth/login", { manv, matkhau });
+            const matkhauHash = await CryptoLab4.sha1Hex(matkhau);
+            const response = await api.post("/api/auth/login", { manv, matkhauHash });
             if (response && response.success) {
               window.location.href = "/dashboard.html";
             } else {
               errorBox.textContent = response?.message || "Sign in failed. Please try again.";
               errorBox.style.display = "block";
             }
-          } catch {
-            errorBox.textContent = "Unable to connect to the server. Please try again.";
+          } catch (error) {
+            errorBox.textContent = error?.message || "Unable to connect to the server. Please try again.";
             errorBox.style.display = "block";
           } finally {
             loginButton.disabled = false;

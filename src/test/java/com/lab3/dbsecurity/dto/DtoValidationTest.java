@@ -6,7 +6,6 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -33,17 +32,38 @@ class DtoValidationTest {
   }
 
   @Test
-  void loginRequestShouldRequireManvAndPassword() {
+  void loginRequestShouldRequireManvAndClientHash() {
     LoginRequest request = new LoginRequest();
     request.setManv("   ");
-    request.setMatkhau("");
+    request.setMatkhauHash("not-a-sha1");
 
-    Set<String> messages = validator.validate(request).stream()
-        .map(ConstraintViolation::getMessage)
-        .collect(Collectors.toSet());
+    Set<String> messages =
+        validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
 
     assertTrue(messages.contains("Employee ID is required."));
-    assertTrue(messages.contains("Password is required."));
+    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
+  }
+
+  @Test
+  void employeeCreateRequestShouldRejectInvalidPublicKeyAndHash() {
+    EmployeeCreateRequest request = new EmployeeCreateRequest();
+    request.setManv("NV003");
+    request.setHoten("Test Employee");
+    request.setEmail("employee@example.com");
+    request.setLuongEncrypted("ciphertext");
+    request.setTendn("employeeUser");
+    request.setMkHash("123");
+    request.setPub("");
+
+    Set<String> messages =
+        validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
+
+    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
+    assertTrue(messages.contains("Public key is required."));
   }
 
   @Test
@@ -54,26 +74,30 @@ class DtoValidationTest {
     dto.setMalop("L001");
     dto.setNgaysinh(LocalDate.now().plusDays(1));
     dto.setTendn("sv 001");
+    dto.setMatkhauHash("not-a-sha1");
 
-    Set<String> messages = validator.validate(dto).stream()
-        .map(ConstraintViolation::getMessage)
-        .collect(Collectors.toSet());
+    Set<String> messages =
+        validator.validate(dto).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
 
     assertTrue(messages.contains("Date of birth must not be in the future."));
     assertTrue(messages.contains("Username must not contain spaces."));
+    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
   }
 
   @Test
-  void gradeDtoShouldRejectScoreOutsideAllowedRange() {
-    GradeDto dto = new GradeDto();
-    dto.setMasv("SV001");
-    dto.setMahp("HP001");
-    dto.setDiemthi(new BigDecimal("10.50"));
+  void encryptedGradeRequestShouldRequireCiphertext() {
+    EncryptedGradeRequest request = new EncryptedGradeRequest();
+    request.setMasv("SV001");
+    request.setMahp("HP001");
+    request.setDiemthiEncrypted(" ");
 
-    Set<String> messages = validator.validate(dto).stream()
-        .map(ConstraintViolation::getMessage)
-        .collect(Collectors.toSet());
+    Set<String> messages =
+        validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
 
-    assertTrue(messages.contains("Exam score must be less than or equal to 10."));
+    assertTrue(messages.contains("Encrypted exam score is required."));
   }
 }

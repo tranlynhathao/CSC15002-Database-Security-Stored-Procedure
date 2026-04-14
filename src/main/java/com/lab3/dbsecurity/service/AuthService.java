@@ -5,6 +5,7 @@ import com.lab3.dbsecurity.exception.BusinessException;
 import com.lab3.dbsecurity.exception.UnauthorizedException;
 import com.lab3.dbsecurity.model.Employee;
 import com.lab3.dbsecurity.repository.AuthRepository;
+import com.lab3.dbsecurity.util.BinaryCodec;
 import java.sql.SQLException;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,21 +20,24 @@ public class AuthService {
   public Employee login(LoginRequest request) {
     String manv =
         request.getManv() == null ? "" : request.getManv().trim().toUpperCase(Locale.ROOT);
-    String matkhau = request.getMatkhau() == null ? "" : request.getMatkhau();
+    String matkhauHash = request.getMatkhauHash() == null ? "" : request.getMatkhauHash().trim();
 
     if (manv.isBlank()) {
       throw new BusinessException("Employee ID is required.");
     }
-    if (matkhau.isBlank()) {
-      throw new BusinessException("Password is required.");
+    if (matkhauHash.isBlank()) {
+      throw new BusinessException("Client-side password hash is required.");
     }
 
     try {
-      Employee employee = authRepository.login(manv, matkhau);
+      byte[] hashBytes = BinaryCodec.fromHex(matkhauHash);
+      Employee employee = authRepository.login(manv, hashBytes);
       if (employee == null) {
         throw new BusinessException("Employee ID or password is incorrect.");
       }
       return employee;
+    } catch (IllegalArgumentException e) {
+      throw new BusinessException("Password hash format is invalid.");
     } catch (DataAccessException e) {
       throw new BusinessException(extractMessage(e));
     }

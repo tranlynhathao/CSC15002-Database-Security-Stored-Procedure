@@ -1,9 +1,10 @@
 package com.lab3.dbsecurity.service;
 
+import com.lab3.dbsecurity.dto.EncryptedGradeRequest;
 import com.lab3.dbsecurity.dto.GradeDto;
 import com.lab3.dbsecurity.exception.BusinessException;
 import com.lab3.dbsecurity.repository.GradeRepository;
-import java.math.BigDecimal;
+import com.lab3.dbsecurity.util.BinaryCodec;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,29 +23,30 @@ public class GradeService {
         return gradeRepository.findByMasvAndManv(normalizeCode(masv), manv);
     }
 
-    public void enterGrade(GradeDto dto, String manv) {
-        if (dto.getMasv() == null || dto.getMasv().isBlank()) {
+    public void enterEncryptedGrade(EncryptedGradeRequest request, String manv) {
+        if (request.getMasv() == null || request.getMasv().isBlank()) {
             throw new BusinessException("Student ID is required.");
         }
-        if (dto.getMahp() == null || dto.getMahp().isBlank()) {
+        if (request.getMahp() == null || request.getMahp().isBlank()) {
             throw new BusinessException("Course ID is required.");
         }
-        if (dto.getDiemthi() == null) {
-            throw new BusinessException("Exam score is required.");
+        if (request.getDiemthiEncrypted() == null || request.getDiemthiEncrypted().isBlank()) {
+            throw new BusinessException("Encrypted exam score is required.");
         }
-        if (
-            dto.getDiemthi().compareTo(BigDecimal.ZERO) < 0 ||
-            dto.getDiemthi().compareTo(BigDecimal.TEN) > 0
-        ) {
-            throw new BusinessException("Exam score must be between 0 and 10.");
+
+        byte[] encryptedBytes;
+        try {
+            encryptedBytes = BinaryCodec.fromBase64(request.getDiemthiEncrypted());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Encrypted exam score format is invalid.");
+        }
+
+        if (encryptedBytes == null || encryptedBytes.length == 0) {
+            throw new BusinessException("Encrypted exam score is required.");
         }
 
         gradeRepository.upsertGrade(
-            normalizeCode(dto.getMasv()),
-            normalizeCode(dto.getMahp()),
-            dto.getDiemthi(),
-            manv
-        );
+            normalizeCode(request.getMasv()), normalizeCode(request.getMahp()), encryptedBytes, manv);
     }
 
     private String normalizeCode(String value) {

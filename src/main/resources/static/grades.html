@@ -1,204 +1,145 @@
 <!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Grade Entry - Grade Manager</title>
-        <link rel="stylesheet" href="/assets/css/main.css?v=3" />
-    </head>
-    <body>
-        <div class="app-shell">
-            <aside class="sidebar">
-                <div class="sidebar-header">
-                    <div class="sidebar-logo">
-                        <div class="sidebar-logo-icon">GM</div>
-                        <div class="sidebar-logo-text">
-                            <div class="app-name">Grade Manager</div>
-                            <div class="app-sub">CSC15002 · Lab 3</div>
-                        </div>
-                    </div>
-                </div>
-                <div class="user-info">
-                    <div class="label">Signed-in employee</div>
-                    <div class="name" id="sidebarName">...</div>
-                    <div class="manv" id="sidebarManv"></div>
-                    <div class="manv" id="sidebarEmail"></div>
-                </div>
-                <nav class="sidebar-nav">
-                    <div
-                        class="nav-item"
-                        onclick="window.location = '/dashboard.html'"
-                    >
-                        <span class="nav-item-icon">&#9632;</span>
-                        Dashboard
-                    </div>
-                    <div
-                        class="nav-item"
-                        onclick="window.location = '/classes.html'"
-                    >
-                        <span class="nav-item-icon">&#9776;</span>
-                        Class Management
-                    </div>
-                    <div
-                        class="nav-item"
-                        onclick="window.location = '/students.html'"
-                    >
-                        <span class="nav-item-icon">&#9787;</span>
-                        Students
-                    </div>
-                    <div class="nav-item active">
-                        <span class="nav-item-icon">&#9998;</span>
-                        Grade Entry
-                    </div>
-                </nav>
-                <div class="sidebar-footer">
-                    <button
-                        class="btn btn-secondary btn-sm btn-block"
-                        data-action="logout"
-                    >
-                        &larr; Sign out
-                    </button>
-                </div>
-            </aside>
-
-            <div class="main-area">
-                <header class="page-header">
-                    <div>
-                        <div class="page-title" id="studentHeader">
-                            Grade Entry
-                        </div>
-                        <div class="breadcrumb" id="breadcrumb">
-                            Class Management &gt; Students &gt; Grade Entry
-                        </div>
-                    </div>
-                    <div style="display: flex; gap: 10px">
-                        <button
-                            class="btn btn-back"
-                            onclick="window.location = '/students.html'"
-                        >
-                            &larr; Back
-                        </button>
-                        <button
-                            class="btn btn-primary"
-                            onclick="openGradeModal()"
-                        >
-                            + Enter Grade
-                        </button>
-                    </div>
-                </header>
-
-                <div class="content-area">
-                    <div class="crypto-note">
-                        <span>
-                            The <strong>DIEMTHI</strong> field is encrypted in
-                            SQL Server with
-                            <strong>ENCRYPTBYASYMKEY</strong> using the public
-                            key stored in the current employee's
-                            <code>PUBKEY</code> column. The
-                            <code>BANGDIEM</code> table stores only encrypted
-                            <code>VARBINARY</code> data.
-                        </span>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-header">
-                            <div class="card-title">Grade table</div>
-                            <span class="badge badge-encrypt"
-                                >SQL Server RSA</span
-                            >
-                        </div>
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Course ID</th>
-                                        <th>Course name</th>
-                                        <th>Exam score (encrypted)</th>
-                                        <th class="text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="gradeTableBody">
-                                    <tr>
-                                        <td
-                                            colspan="4"
-                                            class="text-center text-muted"
-                                            style="padding: 32px"
-                                        >
-                                            <span class="spinner"></span>&nbsp;
-                                            Loading...
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grade Entry - Grade Manager</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">GM</div>
+            <div class="sidebar-logo-text">
+              <div class="app-name">Grade Manager</div>
+              <div class="app-sub">CSC15002 · Lab 4</div>
             </div>
+          </div>
         </div>
+        <div class="user-info">
+          <div class="label">Signed-in employee</div>
+          <div class="name" id="sidebarName">...</div>
+          <div class="manv" id="sidebarManv"></div>
+          <div class="manv" id="sidebarEmail"></div>
+        </div>
+        <nav class="sidebar-nav">
+          <div class="nav-item" onclick="window.location = '/dashboard.html'">
+            <span class="nav-item-icon">&#9632;</span>
+            Dashboard
+          </div>
+          <div class="nav-item" onclick="window.location = '/employees.html'">
+            <span class="nav-item-icon">&#9786;</span>
+            Employees
+          </div>
+          <div class="nav-item" onclick="window.location = '/classes.html'">
+            <span class="nav-item-icon">&#9776;</span>
+            Class Management
+          </div>
+          <div class="nav-item" onclick="window.location = '/students.html'">
+            <span class="nav-item-icon">&#9787;</span>
+            Students
+          </div>
+          <div class="nav-item active">
+            <span class="nav-item-icon">&#9998;</span>
+            Grade Entry
+          </div>
+        </nav>
+        <div class="sidebar-footer">
+          <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
+        </div>
+      </aside>
 
-        <div class="modal-backdrop" id="gradeModal">
-            <div class="modal">
-                <div class="modal-header">
-                    <!--<span class="modal-title">Enter Exam Grade</span>-->
-                    <span class="modal-title" id="modalTitle"
-                        >Enter Exam Grade</span
-                    >
-                    <button
-                        class="modal-close"
-                        onclick="closeModal('gradeModal')"
-                    >
-                        &times;
-                    </button>
-                    <!--<button class="modal-close" onclick="closeModal('gradeModal')">&times;</button>-->
-                </div>
-                <input type="hidden" id="editGradeId" value="" />
-                <div class="modal-body">
-                    <div class="crypto-note" style="margin-bottom: 16px">
-                        <span id="cryptoNote" style="font-size: 12.5px"
-                            >The exam grade will be encrypted before it is
-                            stored.</span
-                        >
-                    </div>
-
-                    <div class="form-group">
-                        <label for="formMahp">Course *</label>
-                        <select id="formMahp">
-                            <option value="">- Select a course -</option>
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="formDiemthi">Exam score (0 - 10) *</label>
-                        <input
-                            type="number"
-                            id="formDiemthi"
-                            placeholder="Example: 8.5"
-                            min="0"
-                            max="10"
-                            step="0.25"
-                        />
-                        <div class="field-help">
-                            The submitted value is encrypted in the database
-                            immediately. Plaintext scores are not stored.
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button
-                        class="btn btn-secondary"
-                        onclick="closeModal('gradeModal')"
-                    >
-                        Cancel
-                    </button>
-                    <button class="btn btn-success" id="formGradeAction">
-                        Encrypt and Save
-                    </button>
-                </div>
+      <div class="main-area">
+        <header class="page-header">
+          <div>
+            <div class="page-title" id="studentHeader">Grade Entry</div>
+            <div class="breadcrumb" id="breadcrumb">
+              Class Management &gt; Students &gt; Grade Entry
             </div>
-        </div>
+          </div>
+          <div style="display: flex; gap: 10px">
+            <button class="btn btn-back" onclick="window.location = '/students.html'">
+              &larr; Back
+            </button>
+            <button class="btn btn-primary" onclick="openGradeModal()">
+              + Enter Grade
+            </button>
+          </div>
+        </header>
 
-        <script src="/assets/js/api.js"></script>
-        <script src="/assets/js/auth.js"></script>
-        <script src="/assets/js/grades.js"></script>
-    </body>
+        <div class="content-area">
+          <div class="crypto-note">
+            <span>
+              The <strong>DIEMTHI</strong> value is encrypted in this browser with the signed-in employee public key before it is sent to SQL Server. The database stores only ciphertext in <code>BANGDIEM.DIEMTHI</code>. After loading, this browser decrypts the value only if the matching private key is available in the current browser session.
+            </span>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Grade table</div>
+              <span class="badge badge-encrypt">Client-side RSA</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Course ID</th>
+                    <th>Course name</th>
+                    <th>Exam score</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="gradeTableBody">
+                  <tr>
+                    <td colspan="4" class="text-center text-muted" style="padding: 32px">
+                      <span class="spinner"></span>&nbsp; Loading...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="gradeModal">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title" id="modalTitle">Enter Exam Grade</span>
+          <button class="modal-close" onclick="closeModal('gradeModal')">&times;</button>
+        </div>
+        <input type="hidden" id="editGradeId" value="" />
+        <div class="modal-body">
+          <div class="crypto-note" style="margin-bottom: 16px">
+            <span id="cryptoNote" style="font-size: 12.5px">The exam grade will be encrypted before it is sent to SQL Server.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="formMahp">Course *</label>
+            <select id="formMahp">
+              <option value="">- Select a course -</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="formDiemthi">Exam score (0 - 10) *</label>
+            <input type="number" id="formDiemthi" placeholder="Example: 8.5" min="0" max="10" step="0.25" />
+            <div class="field-help">The plaintext score never reaches SQL Server. Only client-encrypted ciphertext is submitted.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" onclick="closeModal('gradeModal')">Cancel</button>
+          <button class="btn btn-success" id="formGradeAction">Encrypt and Save</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/crypto.js"></script>
+    <script src="/assets/js/auth.js"></script>
+    <script src="/assets/js/grades.js"></script>
+  </body>
 </html>

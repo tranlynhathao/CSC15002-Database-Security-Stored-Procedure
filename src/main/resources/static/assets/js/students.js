@@ -161,7 +161,7 @@ function validateStudentForm() {
     diachi: document.getElementById("formDiachi").value.trim() || null,
     malop: selectedClassId,
     tendn: usernameField.value.trim() || null,
-    matkhau: passwordField.value || null,
+    passwordPlain: passwordField.value || null,
   };
 
   let hasError = false;
@@ -184,10 +184,10 @@ function validateStudentForm() {
     hasError = true;
   }
 
-  if (!editingStudentId && !payload.matkhau) {
+  if (!editingStudentId && !payload.passwordPlain) {
     setFieldError(passwordField, "Password is required when creating a new student.");
     hasError = true;
-  } else if (payload.matkhau && payload.matkhau.length < 6) {
+  } else if (payload.passwordPlain && payload.passwordPlain.length < 6) {
     setFieldError(passwordField, "Password must be at least 6 characters long.");
     hasError = true;
   }
@@ -225,11 +225,17 @@ function wireModal() {
 
     showLoading();
     try {
+      const requestBody = {
+        ...payload,
+        matkhauHash: payload.passwordPlain ? await CryptoLab4.sha1Hex(payload.passwordPlain) : null,
+      };
+      delete requestBody.passwordPlain;
+
       const response = !editingStudentId
-        ? await api.post(`/api/classes/${encodeURIComponent(selectedClassId)}/students`, payload)
+        ? await api.post(`/api/classes/${encodeURIComponent(selectedClassId)}/students`, requestBody)
         : await api.put(
             `/api/classes/${encodeURIComponent(selectedClassId)}/students/${encodeURIComponent(editingStudentId)}`,
-            payload,
+            requestBody,
           );
 
       if (response && response.success) {
