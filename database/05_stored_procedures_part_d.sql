@@ -303,10 +303,28 @@ GO
 
 CREATE OR ALTER PROCEDURE SP_GET_GRADES_BY_MASV
     @MASV    NVARCHAR(20),
-    @MANV_QL NVARCHAR(20)
+    @MANV_QL NVARCHAR(20),
+    @MK      NVARCHAR(100)
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    IF @MK IS NULL OR LTRIM(RTRIM(@MK)) = N''
+    BEGIN
+        RAISERROR(N'The employee password is required to decrypt grades.', 16, 1);
+        RETURN;
+    END
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM NHANVIEN
+        WHERE MANV = @MANV_QL
+          AND MATKHAU = HASHBYTES('SHA1', @MK)
+    )
+    BEGIN
+        RAISERROR(N'The current employee session is no longer valid for grade decryption.', 16, 1);
+        RETURN;
+    END
 
     IF NOT EXISTS (
         SELECT 1
@@ -320,11 +338,35 @@ BEGIN
         RETURN;
     END
 
+    DECLARE @KeyName NVARCHAR(20);
+
+    SELECT @KeyName = PUBKEY
+    FROM NHANVIEN
+    WHERE MANV = @MANV_QL;
+
+    IF @KeyName IS NULL OR LTRIM(RTRIM(@KeyName)) = N''
+    BEGIN
+        RAISERROR(N'The employee does not have a configured public key.', 16, 1);
+        RETURN;
+    END
+
+    IF @KeyName <> @MANV_QL
+    BEGIN
+        RAISERROR(N'Lab 03 requires PUBKEY to be equal to MANV.', 16, 1);
+        RETURN;
+    END
+
     SELECT
         bd.MASV,
         bd.MAHP,
         hp.TENHP,
-        N'Encrypted [RSA-2048 via current employee public key]' AS DIEM_DISPLAY
+        TRY_CONVERT(
+            DECIMAL(4,2),
+            CONVERT(
+                VARCHAR(10),
+                DECRYPTBYASYMKEY(ASYMKEY_ID(@KeyName), bd.DIEMTHI, @MK)
+            )
+        ) AS DIEMTHI
     FROM BANGDIEM bd
     JOIN HOCPHAN hp ON hp.MAHP = bd.MAHP
     WHERE bd.MASV = @MASV

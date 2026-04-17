@@ -32,6 +32,7 @@ The official Lab 03 flow in this branch is:
 - `SP_INS_PUBLIC_NHANVIEN` is the official employee insert procedure
 - `SP_SEL_PUBLIC_NHANVIEN` is the official employee select/decrypt procedure
 - `DIEMTHI` is encrypted in SQL Server using the currently logged-in employee's public key name
+- the same signed-in employee can view grades because SQL Server decrypts `DIEMTHI` with that employee's `MK` stored in the current server session
 - Class and student modifications are restricted to the employee who manages the class
 
 ## 2. Important Spec Choice
@@ -135,6 +136,13 @@ Creates the question (d) application procedures:
 - encrypts `DIEMTHI` with `ENCRYPTBYASYMKEY`
 - stores only encrypted `VARBINARY`
 
+`SP_GET_GRADES_BY_MASV`:
+
+- verifies class ownership
+- requires the current employee password (`MK`)
+- decrypts `DIEMTHI` with `DECRYPTBYASYMKEY`
+- returns plaintext exam scores only for the signed-in employee who owns the class
+
 ### 03_seed_data.sql
 
 - deletes old sample data
@@ -215,6 +223,14 @@ Open:
 4. The app sends plaintext score to the backend
 5. SQL Server encrypts `DIEMTHI` in `SP_UPSERT_GRADE` using the current employee's public key name (`PUBKEY = MANV`)
 6. Table `BANGDIEM` stores only encrypted `VARBINARY`
+
+### Grade viewing flow
+
+1. Log in with the employee's `TENDN + MK`
+2. Open a student in one of that employee's classes
+3. The app calls `SP_GET_GRADES_BY_MASV`
+4. SQL Server checks ownership and decrypts `DIEMTHI` with the same employee `MK`
+5. The grade table shows plaintext scores to the owning employee while `BANGDIEM` still stores ciphertext at rest
 
 ## 9. DB Verification Queries
 

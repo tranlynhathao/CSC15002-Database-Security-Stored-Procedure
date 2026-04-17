@@ -43,4 +43,16 @@ class SessionUtilsTest {
     assertEquals("NV001", actual.getManv());
     assertEquals("NV001", actual.getPubkey());
   }
+
+  @Test
+  void requireEmployeePasswordShouldReturnPasswordFromSession() {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(SessionUtils.SESSION_PASSWORD_KEY, "nv001pass");
+    request.setSession(session);
+
+    String actual = SessionUtils.requireEmployeePassword(request);
+
+    assertEquals("nv001pass", actual);
+  }
 }

@@ -15,11 +15,14 @@ public class GradeService {
     @Autowired
     private GradeRepository gradeRepository;
 
-    public List<GradeDto> getGradesByStudent(String masv, String manv) {
+    public List<GradeDto> getGradesByStudent(String masv, String manv, String mk) {
         if (masv == null || masv.isBlank()) {
             throw new BusinessException("Student ID is required.");
         }
-        return gradeRepository.findByMasvAndManv(normalizeCode(masv), manv);
+        if (mk == null || mk.isBlank()) {
+            throw new BusinessException("The current employee session can no longer decrypt grades.");
+        }
+        return gradeRepository.findByMasvAndManv(normalizeCode(masv), manv, mk);
     }
 
     public void enterGrade(GradeDto dto, String manv) {

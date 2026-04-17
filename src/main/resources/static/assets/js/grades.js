@@ -101,7 +101,7 @@ function renderGrades(grades) {
         <tr>
           <td><span class="badge badge-primary">${escapeHtml(grade.mahp)}</span></td>
           <td>${escapeHtml(grade.tenhp)}</td>
-          <td><span class="badge badge-encrypt">${escapeHtml(grade.diemthiDisplay)}</span></td>
+          <td><span class="badge badge-success">${escapeHtml(grade.diemthiDisplay || "-")}</span></td>
           <td class="text-right">
             <button class="btn btn-sm btn-secondary" onclick="prepareEditGrade('${escapeHtml(grade.mahp)}')">
               Edit
@@ -136,7 +136,7 @@ function openGradeModal() {
   document.getElementById("formDiemthi").value = "";
   const employee = getCurrentEmployee();
   document.getElementById("cryptoNote").textContent =
-    `The exam score will be encrypted with the public key ${employee ? employee.pubkey : ""} of the currently signed-in employee before it is stored in the database.`;
+    `The exam score will be encrypted with the public key ${employee ? employee.pubkey : ""} of the currently signed-in employee before it is stored in the database. When the table is loaded again, SQL Server decrypts the value for this same employee session.`;
   openModal("gradeModal");
   document.getElementById("formMahp").focus();
 }

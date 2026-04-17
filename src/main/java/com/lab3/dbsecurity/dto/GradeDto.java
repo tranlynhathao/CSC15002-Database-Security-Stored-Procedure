@@ -49,7 +49,10 @@ public class GradeDto {
   }
 
   public String getDiemthiDisplay() {
-    return diemthiDisplay;
+    if (diemthiDisplay != null && !diemthiDisplay.isBlank()) {
+      return diemthiDisplay;
+    }
+    return diemthi != null ? diemthi.stripTrailingZeros().toPlainString() : null;
   }
 
   public void setMasv(String masv) {

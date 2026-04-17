@@ -24,8 +24,9 @@ public class GradeController {
         HttpServletRequest req
     ) {
         String manv = SessionUtils.requireEmployee(req).getManv();
+        String mk = SessionUtils.requireEmployeePassword(req);
         return ResponseEntity.ok(
-            ApiResponse.success(gradeService.getGradesByStudent(masv, manv))
+            ApiResponse.success(gradeService.getGradesByStudent(masv, manv, mk))
         );
     }
 

@@ -29,6 +29,7 @@ public class AuthController {
 
     HttpSession session = httpRequest.getSession(true);
     session.setAttribute(SessionUtils.SESSION_KEY, employee);
+    session.setAttribute(SessionUtils.SESSION_PASSWORD_KEY, request.getMatkhau());
 
     return ResponseEntity.ok(ApiResponse.success(employee, "Sign-in successful."));
   }

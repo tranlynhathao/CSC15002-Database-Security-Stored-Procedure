@@ -17,14 +17,15 @@ public class GradeRepository {
 
   @Autowired private JdbcTemplate jdbc;
 
-  public List<GradeDto> findByMasvAndManv(String masv, String manv) {
+  public List<GradeDto> findByMasvAndManv(String masv, String manv, String mk) {
     SimpleJdbcCall call =
         new SimpleJdbcCall(jdbc)
             .withProcedureName("SP_GET_GRADES_BY_MASV")
             .withoutProcedureColumnMetaDataAccess()
             .declareParameters(
                 new SqlParameter("MASV", Types.NVARCHAR),
-                new SqlParameter("MANV_QL", Types.NVARCHAR))
+                new SqlParameter("MANV_QL", Types.NVARCHAR),
+                new SqlParameter("MK", Types.NVARCHAR))
             .returningResultSet(
                 "grades",
                 (rs, rowNum) -> {
@@ -32,12 +33,16 @@ public class GradeRepository {
                   dto.setMasv(rs.getString("MASV"));
                   dto.setMahp(rs.getString("MAHP"));
                   dto.setTenhp(rs.getString("TENHP"));
-                  dto.setDiemthiDisplay(rs.getString("DIEM_DISPLAY"));
+                  dto.setDiemthi(rs.getBigDecimal("DIEMTHI"));
                   return dto;
                 });
 
     Map<String, Object> result =
-        call.execute(new MapSqlParameterSource().addValue("MASV", masv).addValue("MANV_QL", manv));
+        call.execute(
+            new MapSqlParameterSource()
+                .addValue("MASV", masv)
+                .addValue("MANV_QL", manv)
+                .addValue("MK", mk));
 
     @SuppressWarnings("unchecked")
     List<GradeDto> list = (List<GradeDto>) result.get("grades");
