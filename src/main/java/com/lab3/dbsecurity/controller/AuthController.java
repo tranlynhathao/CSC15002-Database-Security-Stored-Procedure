@@ -42,9 +42,6 @@ public class AuthController {
 
   @GetMapping("/me")
   public ResponseEntity<ApiResponse<Employee>> me(HttpServletRequest request) {
-    Employee sessionEmployee = SessionUtils.requireEmployee(request);
-    Employee employee = authService.getCurrentEmployee(sessionEmployee.getManv());
-    request.getSession(false).setAttribute(SessionUtils.SESSION_KEY, employee);
-    return ResponseEntity.ok(ApiResponse.success(employee));
+    return ResponseEntity.ok(ApiResponse.success(SessionUtils.requireEmployee(request)));
   }
 }

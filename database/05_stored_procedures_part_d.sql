@@ -1,75 +1,19 @@
 -- ============================================================
 -- 05_stored_procedures_part_d.sql
--- Stored procedures for the Spring Boot web application of Lab 3 question (d)
--- Run this script on QLSVNhom after the schema exists.
--- If the app fails with "Could not find stored procedure 'SP_LOGIN'",
--- this script has not been executed on the target database yet.
--- Grade encryption uses SQL Server asymmetric keys. On the target SQL Server
--- 2022 instance, the seed script creates RSA_2048 keys because RSA_512 is not
--- accepted by CREATE ASYMMETRIC KEY on that server.
+-- CSC15002 - Database Security Lab 03
+-- Stored procedures for the Lab 03 question (d) web application flow.
+--
+-- The official NHANVIEN crypto procedures are created in script 04:
+-- - SP_INS_PUBLIC_NHANVIEN
+-- - SP_SEL_PUBLIC_NHANVIEN
 -- ============================================================
 
 USE QLSVNhom;
 GO
 
-CREATE OR ALTER PROCEDURE SP_LOGIN
-    @MANV    NVARCHAR(20),
-    @MATKHAU NVARCHAR(100)
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    IF NOT EXISTS (SELECT 1 FROM NHANVIEN WHERE MANV = @MANV)
-    BEGIN
-        RAISERROR(N'Employee ID does not exist.', 16, 1);
-        RETURN;
-    END
-
-    IF NOT EXISTS (
-        SELECT 1
-        FROM NHANVIEN
-        WHERE MANV = @MANV
-          AND MATKHAU = HASHBYTES('SHA1', @MATKHAU)
-    )
-    BEGIN
-        RAISERROR(N'Password is incorrect.', 16, 1);
-        RETURN;
-    END
-
-    SELECT
-        MANV,
-        HOTEN,
-        EMAIL,
-        TRY_CAST(CONVERT(VARCHAR(50), LUONG) AS DECIMAL(18,2)) AS LUONG,
-        TENDN,
-        PUBKEY
-    FROM NHANVIEN
-    WHERE MANV = @MANV;
-END
-GO
-
-CREATE OR ALTER PROCEDURE SP_GET_CURRENT_EMPLOYEE
-    @MANV NVARCHAR(20)
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    IF NOT EXISTS (SELECT 1 FROM NHANVIEN WHERE MANV = @MANV)
-    BEGIN
-        RAISERROR(N'Employee does not exist.', 16, 1);
-        RETURN;
-    END
-
-    SELECT
-        MANV,
-        HOTEN,
-        EMAIL,
-        TRY_CAST(CONVERT(VARCHAR(50), LUONG) AS DECIMAL(18,2)) AS LUONG,
-        TENDN,
-        PUBKEY
-    FROM NHANVIEN
-    WHERE MANV = @MANV;
-END
+DROP PROCEDURE IF EXISTS SP_LOGIN;
+DROP PROCEDURE IF EXISTS SP_GET_CURRENT_EMPLOYEE;
+DROP PROCEDURE IF EXISTS SP_DECRYPT_GRADE;
 GO
 
 CREATE OR ALTER PROCEDURE SP_GET_CLASSES_BY_MANV
@@ -380,7 +324,7 @@ BEGIN
         bd.MASV,
         bd.MAHP,
         hp.TENHP,
-        N'Encrypted [SQL Server RSA]' AS DIEM_DISPLAY
+        N'Encrypted [RSA-2048 via current employee public key]' AS DIEM_DISPLAY
     FROM BANGDIEM bd
     JOIN HOCPHAN hp ON hp.MAHP = bd.MAHP
     WHERE bd.MASV = @MASV
@@ -421,10 +365,10 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @KeyName NVARCHAR(128);
-    DECLARE @KeyId   INT;
+    DECLARE @KeyName NVARCHAR(20);
+    DECLARE @KeyId INT;
     DECLARE @PlainBytes VARBINARY(50);
-    DECLARE @Encrypted  VARBINARY(256);
+    DECLARE @Encrypted VARBINARY(256);
 
     SELECT @KeyName = PUBKEY
     FROM NHANVIEN
@@ -436,11 +380,17 @@ BEGIN
         RETURN;
     END
 
-    SET @KeyId = AsymKey_ID(@KeyName);
+    IF @KeyName <> @MANV_QL
+    BEGIN
+        RAISERROR(N'Lab 03 requires PUBKEY to be equal to MANV.', 16, 1);
+        RETURN;
+    END
+
+    SET @KeyId = ASYMKEY_ID(@KeyName);
 
     IF @KeyId IS NULL
     BEGIN
-        RAISERROR(N'Public key %s was not found. Please contact the administrator.', 16, 1, @KeyName);
+        RAISERROR(N'The public key for the current employee was not found.', 16, 1);
         RETURN;
     END
 
@@ -449,7 +399,7 @@ BEGIN
 
     IF @Encrypted IS NULL
     BEGIN
-        RAISERROR(N'Grade encryption failed. Please check the key configuration.', 16, 1);
+        RAISERROR(N'Grade encryption failed.', 16, 1);
         RETURN;
     END
 
@@ -468,45 +418,6 @@ BEGIN
 END
 GO
 
-CREATE OR ALTER PROCEDURE SP_DECRYPT_GRADE
-    @MASV    NVARCHAR(20),
-    @MAHP    NVARCHAR(20),
-    @MANV_QL NVARCHAR(20)
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    DECLARE @KeyName NVARCHAR(128);
-    DECLARE @KeyId INT;
-    DECLARE @Encrypted VARBINARY(256);
-    DECLARE @Decrypted VARBINARY(50);
-    DECLARE @KeyPassword NVARCHAR(128) = N'Lab3AsymKey@2026';
-
-    SELECT @KeyName = PUBKEY
-    FROM NHANVIEN
-    WHERE MANV = @MANV_QL;
-
-    SET @KeyId = AsymKey_ID(@KeyName);
-
-    SELECT @Encrypted = DIEMTHI
-    FROM BANGDIEM
-    WHERE MASV = @MASV AND MAHP = @MAHP;
-
-    IF @Encrypted IS NULL
-    BEGIN
-        SELECT N'No grade available.' AS DIEM_GIAI_MA;
-        RETURN;
-    END
-
-    SET @Decrypted = DECRYPTBYASYMKEY(@KeyId, @Encrypted, @KeyPassword);
-
-    SELECT
-        @MASV AS MASV,
-        @MAHP AS MAHP,
-        CAST(CONVERT(VARCHAR(10), @Decrypted) AS DECIMAL(4,2)) AS DIEM_GIAI_MA;
-END
-GO
-
-PRINT N'Question (d) stored procedures created on QLSVNhom.';
-PRINT N'Required procedures now available: SP_LOGIN, SP_GET_CURRENT_EMPLOYEE, class CRUD, student CRUD, course listing, grade listing, and SP_UPSERT_GRADE.';
+PRINT N'Lab 03 question (d) procedures created successfully.';
+PRINT N'Official app flow uses SP_SEL_PUBLIC_NHANVIEN for login and SP_UPSERT_GRADE for server-side RSA grade encryption.';
 GO

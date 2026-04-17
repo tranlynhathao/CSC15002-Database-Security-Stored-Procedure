@@ -12,11 +12,11 @@
         <div class="login-brand">
           <div class="login-brand-icon">GM</div>
           <h1>Grade<br />Manager</h1>
-          <p>Secure student grade management for CSC15002 · Lab 3 · Question (d)</p>
+          <p>Secure student grade management for CSC15002 · Lab 3</p>
 
           <div class="login-brand-tags">
+            <span class="login-brand-tag">RSA-2048</span>
             <span class="login-brand-tag">SHA-1 Passwords</span>
-            <span class="login-brand-tag">SQL Server RSA Encryption</span>
             <span class="login-brand-tag">SQL Server</span>
             <span class="login-brand-tag">Stored Procedures</span>
           </div>
@@ -24,10 +24,10 @@
           <div class="login-brand-divider"></div>
 
           <div class="login-feature-list">
-            <div class="login-feature-item">Employee login with MANV + MATKHAU</div>
+            <div class="login-feature-item">Employee login through SP_SEL_PUBLIC_NHANVIEN</div>
+            <div class="login-feature-item">Salary decrypted in SQL with the employee's MK</div>
             <div class="login-feature-item">Grades encrypted with ENCRYPTBYASYMKEY</div>
             <div class="login-feature-item">Class ownership enforced in stored procedures</div>
-            <div class="login-feature-item">Passwords stored with HASHBYTES('SHA1', ...)</div>
           </div>
         </div>
       </div>
@@ -36,30 +36,30 @@
         <div class="login-form-wrap">
           <div class="login-form-header">
             <h2>Sign in</h2>
-            <p>Enter your employee ID and password to continue</p>
+            <p>Enter your employee username and password to continue</p>
           </div>
 
           <div class="page-note" style="margin-bottom: 20px">
-            Question (d) uses <strong>MANV + MATKHAU</strong> for authentication, not <code>TENDN</code>.
+            The official Lab 03 branch follows the written employee procedure intent: <strong>TENDN + MK</strong>.
           </div>
 
           <div id="loginError" class="alert alert-error" style="display: none"></div>
 
           <form id="loginForm" autocomplete="off">
             <div class="form-group">
-              <label for="manv">Employee ID (MANV)</label>
+              <label for="tendn">Username (TENDN)</label>
               <input
                 type="text"
-                id="manv"
-                name="manv"
-                placeholder="Example: NV001"
+                id="tendn"
+                name="tendn"
+                placeholder="Example: andrewCarter"
                 autocomplete="username"
                 required />
-              <div class="field-help">Use a seeded employee ID such as NV001.</div>
+              <div class="field-help">Authenticated by SP_SEL_PUBLIC_NHANVIEN using TENDN and MK.</div>
             </div>
 
             <div class="form-group" style="margin-bottom: 24px">
-              <label for="matkhau">Password</label>
+              <label for="matkhau">Password (MK)</label>
               <input
                 type="password"
                 id="matkhau"
@@ -67,7 +67,7 @@
                 placeholder="Enter password"
                 autocomplete="current-password"
                 required />
-              <div class="field-help">Validated in SQL Server with HASHBYTES('SHA1', MATKHAU).</div>
+              <div class="field-help">Used both for login verification and salary decryption in the Lab 03 model.</div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginBtn">Sign in</button>
@@ -79,10 +79,10 @@
             <div class="sample-account-row">
               <div>
                 <div style="font-weight: 600; font-size: 13px">Andrew Carter</div>
-                <div class="sample-account-meta">Manages L001, L002</div>
+                <div class="sample-account-meta">MANV = NV001 · Manages L001, L002</div>
               </div>
               <div class="sample-account-creds">
-                <span class="sample-cred">NV001</span>
+                <span class="sample-cred">andrewCarter</span>
                 <span class="sample-cred">nv001pass</span>
               </div>
             </div>
@@ -90,18 +90,18 @@
             <div class="sample-account-row">
               <div>
                 <div style="font-weight: 600; font-size: 13px">Bella Morgan</div>
-                <div class="sample-account-meta">Manages L003, L004</div>
+                <div class="sample-account-meta">MANV = NV002 · Manages L003, L004</div>
               </div>
               <div class="sample-account-creds">
-                <span class="sample-cred">NV002</span>
+                <span class="sample-cred">bellaMorgan</span>
                 <span class="sample-cred">nv002pass</span>
               </div>
             </div>
           </div>
 
           <div class="login-form-footer">
-            CSC15002 · Database Security · Lab 3 · Question (d)<br />
-            SHA-1 Passwords &middot; SQL Server RSA Grades &middot; Spring Boot + SQL Server
+            CSC15002 · Database Security · Lab 03<br />
+            RSA-2048 Salary Keys · SHA-1 Passwords · Spring Boot + SQL Server
           </div>
         </div>
       </div>
@@ -128,14 +128,14 @@
           errorBox.style.display = "none";
           clearFieldErrors(form);
 
-          const manvInput = document.getElementById("manv");
+          const tendnInput = document.getElementById("tendn");
           const matkhauInput = document.getElementById("matkhau");
-          const manv = manvInput.value.trim().toUpperCase();
+          const tendn = tendnInput.value.trim();
           const matkhau = matkhauInput.value;
 
           let hasError = false;
-          if (!manv) {
-            setFieldError(manvInput, "Employee ID is required.");
+          if (!tendn) {
+            setFieldError(tendnInput, "Username is required.");
             hasError = true;
           }
           if (!matkhau) {
@@ -143,7 +143,7 @@
             hasError = true;
           }
           if (hasError) {
-            (form.querySelector(".input-invalid") || manvInput).focus();
+            (form.querySelector(".input-invalid") || tendnInput).focus();
             return;
           }
 
@@ -151,7 +151,7 @@
           loginButton.innerHTML = '<span class="spinner"></span> Signing in...';
 
           try {
-            const response = await api.post("/api/auth/login", { manv, matkhau });
+            const response = await api.post("/api/auth/login", { tendn, matkhau });
             if (response && response.success) {
               window.location.href = "/dashboard.html";
             } else {

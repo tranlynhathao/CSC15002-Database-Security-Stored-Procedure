@@ -1,8 +1,7 @@
 -- ============================================================
 -- 01_create_database.sql
--- CSC15002 - Database Security Lab 3 - Question D
---
--- Run this script as SA or a user with CREATE DATABASE permission.
+-- CSC15002 - Database Security Lab 03
+-- Official database bootstrap for the Lab 03 branch.
 -- ============================================================
 
 USE master;
@@ -21,18 +20,15 @@ GO
 USE QLSVNhom;
 GO
 
--- ============================================================
--- Database Master Key (required to protect asymmetric keys)
--- Change the password to something secure.
--- ============================================================
 IF NOT EXISTS (
-    SELECT * FROM sys.symmetric_keys
+    SELECT 1
+    FROM sys.symmetric_keys
     WHERE name = N'##MS_DatabaseMasterKey##'
 )
 BEGIN
     CREATE MASTER KEY ENCRYPTION BY PASSWORD = N'Lab3@MasterKey!2024';
-    PRINT N'Database Master Key created.';
+    PRINT N'Database master key created.';
 END
 ELSE
-    PRINT N'Database Master Key already exists.';
+    PRINT N'Database master key already exists.';
 GO

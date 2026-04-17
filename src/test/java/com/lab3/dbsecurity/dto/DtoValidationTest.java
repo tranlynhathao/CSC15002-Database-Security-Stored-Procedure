@@ -33,16 +33,16 @@ class DtoValidationTest {
   }
 
   @Test
-  void loginRequestShouldRequireManvAndPassword() {
+  void loginRequestShouldRequireTendnAndPassword() {
     LoginRequest request = new LoginRequest();
-    request.setManv("   ");
+    request.setTendn("   ");
     request.setMatkhau("");
 
     Set<String> messages = validator.validate(request).stream()
         .map(ConstraintViolation::getMessage)
         .collect(Collectors.toSet());
 
-    assertTrue(messages.contains("Employee ID is required."));
+    assertTrue(messages.contains("Username is required."));
     assertTrue(messages.contains("Password is required."));
   }
 

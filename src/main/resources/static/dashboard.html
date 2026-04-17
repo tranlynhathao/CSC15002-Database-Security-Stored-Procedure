@@ -81,7 +81,7 @@
               <div class="stat-card-row">
                 <div>
                   <div class="stat-value" id="statPubkey" style="font-size: 14px; letter-spacing: -0.3px">-</div>
-                  <div class="stat-label">Public key</div>
+                  <div class="stat-label">Public key name</div>
                 </div>
                 <div class="stat-icon stat-icon-teal">&#9670;</div>
               </div>
@@ -89,14 +89,14 @@
           </div>
 
           <div class="page-note">
-            When a grade is submitted, SQL Server encrypts it with <code>ENCRYPTBYASYMKEY</code> using the public key stored in the current employee's <code>PUBKEY</code> column. The value saved in <code>BANGDIEM</code> is encrypted <code>VARBINARY</code> data.
+            This Lab 03 branch logs in through <code>SP_SEL_PUBLIC_NHANVIEN(TENDN, MK)</code>. The employee salary is decrypted in SQL Server with the same <code>MK</code> that protects the employee's private key. Grade submission remains server-side and uses the current employee's public key name stored in <code>NHANVIEN.PUBKEY</code>.
           </div>
 
           <div class="card">
             <div class="card-header">
               <div>
                 <div class="card-title">Current employee information</div>
-                <div class="card-subtitle">Loaded from stored procedure SP_GET_CURRENT_EMPLOYEE</div>
+                <div class="card-subtitle">Loaded during login via SP_SEL_PUBLIC_NHANVIEN</div>
               </div>
             </div>
             <div class="table-wrap">
@@ -105,9 +105,9 @@
                   <tr><th style="width: 200px">Employee ID</th><td id="infoManv">-</td></tr>
                   <tr><th>Full name</th><td id="infoHoten">-</td></tr>
                   <tr><th>Email</th><td id="infoEmail">-</td></tr>
-                  <tr><th>Salary</th><td id="infoLuong">-</td></tr>
+                  <tr><th>Salary (LUONGCB)</th><td id="infoLuong">-</td></tr>
                   <tr><th>Username (TENDN)</th><td id="infoTendn">-</td></tr>
-                  <tr><th>Public key (PUBKEY)</th><td id="infoPubkey">-</td></tr>
+                  <tr><th>Public key name (PUBKEY)</th><td id="infoPubkey">-</td></tr>
                 </tbody>
               </table>
             </div>
@@ -120,7 +120,7 @@
             <div class="page-note" style="margin-bottom: 0">
               1. Open <strong>Class Management</strong> to view the classes you own.<br />
               2. Select a class to view and manage the students in that class.<br />
-              3. On the student page, choose <strong>Enter Grades</strong> to save encrypted grades into <code>BANGDIEM</code>.
+              3. On the student page, choose <strong>Enter Grades</strong> to save grades encrypted in SQL Server using your public key name, which must equal your <code>MANV</code> in this Lab 03 branch.
             </div>
           </div>
         </div>
@@ -148,7 +148,7 @@
           document.getElementById("statClassCount").textContent = classes.length;
           document.getElementById("statStudentTotal").textContent = totalStudents;
           document.getElementById("statCourseCount").textContent = courses.length;
-          document.getElementById("statPubkey").textContent = employee.pubkey || "-";
+          document.getElementById("statPubkey").textContent = employee.pubkey || employee.manv || "-";
 
           document.getElementById("infoManv").textContent = employee.manv || "-";
           document.getElementById("infoHoten").textContent = employee.hoten || "-";
@@ -156,7 +156,7 @@
           document.getElementById("infoLuong").textContent =
             employee.luong != null ? Number(employee.luong).toLocaleString("en-US") + " VND" : "-";
           document.getElementById("infoTendn").textContent = employee.tendn || "-";
-          document.getElementById("infoPubkey").textContent = employee.pubkey || "-";
+          document.getElementById("infoPubkey").textContent = employee.pubkey || employee.manv || "-";
         } catch {
           showToast("Unable to load dashboard data.", "error");
         } finally {

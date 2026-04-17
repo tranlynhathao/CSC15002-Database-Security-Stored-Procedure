@@ -33,7 +33,7 @@ class SessionUtilsTest {
             "john.carter@example.com",
             new BigDecimal("15000000"),
             "johnCarter",
-            "PUBKEY_NV001");
+            "NV001");
 
     session.setAttribute(SessionUtils.SESSION_KEY, employee);
     request.setSession(session);
@@ -41,6 +41,6 @@ class SessionUtilsTest {
     Employee actual = SessionUtils.requireEmployee(request);
 
     assertEquals("NV001", actual.getManv());
-    assertEquals("PUBKEY_NV001", actual.getPubkey());
+    assertEquals("NV001", actual.getPubkey());
   }
 }

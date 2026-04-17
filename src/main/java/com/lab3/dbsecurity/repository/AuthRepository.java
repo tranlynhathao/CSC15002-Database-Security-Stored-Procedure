@@ -16,47 +16,30 @@ public class AuthRepository {
 
   @Autowired private JdbcTemplate jdbc;
 
-  public Employee login(String manv, String matkhau) {
-    return executeEmployeeLookup(
-        "SP_LOGIN",
-        new MapSqlParameterSource().addValue("MANV", manv).addValue("MATKHAU", matkhau));
-  }
-
-  public Employee findByManv(String manv) {
-    return executeEmployeeLookup(
-        "SP_GET_CURRENT_EMPLOYEE", new MapSqlParameterSource().addValue("MANV", manv));
-  }
-
-  private Employee executeEmployeeLookup(String procedureName, MapSqlParameterSource params) {
+  public Employee loginByTendn(String tendn, String matkhau) {
     SimpleJdbcCall call =
         new SimpleJdbcCall(jdbc)
-            .withProcedureName(procedureName)
+            .withProcedureName("SP_SEL_PUBLIC_NHANVIEN")
             .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(resolveParameters(procedureName))
+            .declareParameters(
+                new SqlParameter("TENDN", Types.NVARCHAR),
+                new SqlParameter("MK", Types.NVARCHAR))
             .returningResultSet(
-                "emp",
-                (rs, rowNum) ->
-                    new Employee(
-                        rs.getString("MANV"),
-                        rs.getString("HOTEN"),
-                        rs.getString("EMAIL"),
-                        rs.getBigDecimal("LUONG"),
-                        rs.getString("TENDN"),
-                        rs.getString("PUBKEY")));
+                "employee",
+                (rs, rowNum) -> {
+                  Employee employee = new Employee();
+                  employee.setManv(rs.getString("MANV"));
+                  employee.setHoten(rs.getString("HOTEN"));
+                  employee.setEmail(rs.getString("EMAIL"));
+                  employee.setLuong(rs.getBigDecimal("LUONGCB"));
+                  return employee;
+                });
 
-    Map<String, Object> result = call.execute(params);
+    Map<String, Object> result =
+        call.execute(new MapSqlParameterSource().addValue("TENDN", tendn).addValue("MK", matkhau));
 
     @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("emp");
+    List<Employee> employees = (List<Employee>) result.get("employee");
     return (employees != null && !employees.isEmpty()) ? employees.get(0) : null;
-  }
-
-  private SqlParameter[] resolveParameters(String procedureName) {
-    if ("SP_LOGIN".equals(procedureName)) {
-      return new SqlParameter[] {
-        new SqlParameter("MANV", Types.NVARCHAR), new SqlParameter("MATKHAU", Types.NVARCHAR)
-      };
-    }
-    return new SqlParameter[] {new SqlParameter("MANV", Types.NVARCHAR)};
   }
 }

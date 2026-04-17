@@ -1,61 +1,106 @@
 -- ============================================================
 -- 04_stored_procedures_part_c_support.sql
--- Support procedures for earlier lab parts (a), (b), and (c)
--- These procedures are not used for the question (d) web app login flow.
+-- CSC15002 - Database Security Lab 03
+-- Official NHANVIEN public-key procedures for Lab 03.
+--
+-- Interpretation choice:
+-- - The written Lab 03 intent uses TENDN and MK for SP_SEL_PUBLIC_NHANVIEN.
+-- - This official branch follows that written intent.
+--
+-- Runtime note:
+-- - The written Lab 03 handout says RSA_512.
+-- - The verified target SQL Server 2022 Express instance rejects RSA_512 in
+--   CREATE ASYMMETRIC KEY.
+-- - The runnable branch therefore uses RSA_2048 while preserving the same
+--   Lab 03 server-side public-key encryption model.
 -- ============================================================
 
 USE QLSVNhom;
 GO
 
-CREATE OR ALTER PROCEDURE SP_SINHVIEN_LOGIN
-    @TENDN   NVARCHAR(50),
-    @MATKHAU NVARCHAR(100)
+CREATE OR ALTER PROCEDURE SP_INS_PUBLIC_NHANVIEN
+    @MANV    VARCHAR(20),
+    @HOTEN   NVARCHAR(100),
+    @EMAIL   VARCHAR(100),
+    @LUONGCB INT,
+    @TENDN   NVARCHAR(100),
+    @MK      NVARCHAR(100)
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM SINHVIEN WHERE TENDN = @TENDN)
+    DECLARE @HASHED_PASSWORD VARBINARY(20);
+    DECLARE @ENCRYPTED_LUONG VARBINARY(MAX);
+    DECLARE @SQL NVARCHAR(MAX);
+    DECLARE @ESCAPED_MK NVARCHAR(300);
+
+    IF EXISTS (SELECT 1 FROM NHANVIEN WHERE MANV = @MANV)
     BEGIN
-        RAISERROR(N'Student username does not exist.', 16, 1);
+        RAISERROR(N'Employee ID already exists.', 16, 1);
         RETURN;
     END
 
-    IF NOT EXISTS (
-        SELECT 1 FROM SINHVIEN
-        WHERE TENDN = @TENDN
-          AND MATKHAU = HASHBYTES('SHA1', @MATKHAU)
-    )
+    IF EXISTS (SELECT 1 FROM NHANVIEN WHERE TENDN = @TENDN)
     BEGIN
-        RAISERROR(N'Student password is incorrect.', 16, 1);
+        RAISERROR(N'Username already exists.', 16, 1);
         RETURN;
     END
 
-    SELECT MASV, HOTEN, TENDN, MALOP
-    FROM SINHVIEN
-    WHERE TENDN = @TENDN;
+    IF EXISTS (SELECT 1 FROM sys.asymmetric_keys WHERE name = @MANV)
+    BEGIN
+        RAISERROR(N'Asymmetric key for this employee already exists.', 16, 1);
+        RETURN;
+    END
+
+    SET @HASHED_PASSWORD = HASHBYTES('SHA1', @MK);
+
+    SET @ESCAPED_MK = REPLACE(@MK, N'''', N'''''');
+    SET @SQL = N'CREATE ASYMMETRIC KEY ' + QUOTENAME(@MANV) +
+               N' WITH ALGORITHM = RSA_2048 ENCRYPTION BY PASSWORD = N''' + @ESCAPED_MK + N''';';
+    EXEC (@SQL);
+
+    SET @ENCRYPTED_LUONG = ENCRYPTBYASYMKEY(
+        ASYMKEY_ID(@MANV),
+        CONVERT(VARBINARY(100), CONVERT(VARCHAR(30), @LUONGCB))
+    );
+
+    IF @ENCRYPTED_LUONG IS NULL
+    BEGIN
+        RAISERROR(N'Salary encryption failed.', 16, 1);
+        RETURN;
+    END
+
+    INSERT INTO NHANVIEN (MANV, HOTEN, EMAIL, LUONG, TENDN, MATKHAU, PUBKEY)
+    VALUES (@MANV, @HOTEN, @EMAIL, @ENCRYPTED_LUONG, @TENDN, @HASHED_PASSWORD, @MANV);
 END
 GO
 
-CREATE OR ALTER PROCEDURE SP_NHANVIEN_LOGIN_BY_TENDN
-    @TENDN   NVARCHAR(50),
-    @MATKHAU NVARCHAR(100)
+CREATE OR ALTER PROCEDURE SP_SEL_PUBLIC_NHANVIEN
+    @TENDN NVARCHAR(100),
+    @MK    NVARCHAR(100)
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM NHANVIEN WHERE TENDN = @TENDN)
+    DECLARE @HASHED_PASSWORD VARBINARY(20);
+    DECLARE @MANV VARCHAR(20);
+
+    SET @HASHED_PASSWORD = HASHBYTES('SHA1', @MK);
+
+    SELECT @MANV = MANV
+    FROM NHANVIEN
+    WHERE TENDN = @TENDN
+      AND MATKHAU = @HASHED_PASSWORD;
+
+    IF @MANV IS NULL
     BEGIN
-        RAISERROR(N'Employee username does not exist.', 16, 1);
+        RAISERROR(N'Incorrect TENDN or MK.', 16, 1);
         RETURN;
     END
 
-    IF NOT EXISTS (
-        SELECT 1 FROM NHANVIEN
-        WHERE TENDN = @TENDN
-          AND MATKHAU = HASHBYTES('SHA1', @MATKHAU)
-    )
+    IF NOT EXISTS (SELECT 1 FROM sys.asymmetric_keys WHERE name = @MANV)
     BEGIN
-        RAISERROR(N'Employee password is incorrect.', 16, 1);
+        RAISERROR(N'The employee asymmetric key does not exist.', 16, 1);
         RETURN;
     END
 
@@ -63,77 +108,17 @@ BEGIN
         MANV,
         HOTEN,
         EMAIL,
-        TRY_CAST(CONVERT(VARCHAR(50), LUONG) AS DECIMAL(18,2)) AS LUONG,
-        TENDN,
-        PUBKEY
+        CAST(
+            CONVERT(
+                VARCHAR(30),
+                DECRYPTBYASYMKEY(ASYMKEY_ID(@MANV), LUONG, @MK)
+            ) AS INT
+        ) AS LUONGCB
     FROM NHANVIEN
-    WHERE TENDN = @TENDN;
+    WHERE TENDN = @TENDN
+      AND MATKHAU = @HASHED_PASSWORD;
 END
 GO
 
-CREATE OR ALTER PROCEDURE SP_DOI_MATKHAU_SINHVIEN
-    @MASV        NVARCHAR(20),
-    @MATKHAU_CU  NVARCHAR(100),
-    @MATKHAU_MOI NVARCHAR(100)
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM SINHVIEN
-        WHERE MASV = @MASV
-          AND MATKHAU = HASHBYTES('SHA1', @MATKHAU_CU)
-    )
-    BEGIN
-        RAISERROR(N'The current password is incorrect.', 16, 1);
-        RETURN;
-    END
-
-    IF LEN(@MATKHAU_MOI) < 6
-    BEGIN
-        RAISERROR(N'The new password must be at least 6 characters long.', 16, 1);
-        RETURN;
-    END
-
-    UPDATE SINHVIEN
-    SET MATKHAU = HASHBYTES('SHA1', @MATKHAU_MOI)
-    WHERE MASV = @MASV;
-
-    PRINT N'Password changed successfully.';
-END
-GO
-
-CREATE OR ALTER PROCEDURE SP_XEM_BANG_DIEM_SINHVIEN
-    @MASV    NVARCHAR(20),
-    @TENDN   NVARCHAR(50),
-    @MATKHAU NVARCHAR(100)
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    IF NOT EXISTS (
-        SELECT 1 FROM SINHVIEN
-        WHERE MASV = @MASV
-          AND TENDN = @TENDN
-          AND MATKHAU = HASHBYTES('SHA1', @MATKHAU)
-    )
-    BEGIN
-        RAISERROR(N'Student authentication failed.', 16, 1);
-        RETURN;
-    END
-
-    SELECT
-        bd.MASV,
-        bd.MAHP,
-        hp.TENHP,
-        hp.SOTC,
-        N'Encrypted [SQL Server RSA]' AS DIEM_DISPLAY
-    FROM BANGDIEM bd
-    JOIN HOCPHAN hp ON hp.MAHP = bd.MAHP
-    WHERE bd.MASV = @MASV
-    ORDER BY bd.MAHP;
-END
-GO
-
-PRINT N'Support stored procedures for part (c) created.';
+PRINT N'Official Lab 03 NHANVIEN procedures created: SP_INS_PUBLIC_NHANVIEN, SP_SEL_PUBLIC_NHANVIEN.';
 GO
