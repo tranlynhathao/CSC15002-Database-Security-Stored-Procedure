@@ -25,7 +25,7 @@ Relevant modules:
 - Data access layer: `repository/`
 - DTOs/models: `dto/`, `model/`
 - Session/auth: `security/`
-- SQL setup: `database/01` to `database/06`
+- SQL setup: `database/01` to `database/07`
 
 Existing Lab 3 coverage that was preserved:
 - Employee login
@@ -101,7 +101,8 @@ Tables used by the app:
 Lab 4 storage rules:
 - `NHANVIEN.LUONG`: client-encrypted ciphertext in `VARBINARY(MAX)`
 - `NHANVIEN.MATKHAU`: client-generated SHA1 hash bytes in `VARBINARY(MAX)`
-- `NHANVIEN.PUBKEY`: client-generated public key in single-line PEM format
+- `NHANVIEN.PUBKEY`: client-generated public key in single-line PEM format stored as `VARCHAR(MAX)`
+- Note: RSA 2048 PEM can exceed legacy short column sizes such as `VARCHAR(500)`, so the active Lab 4 schema uses `VARCHAR(MAX)` for `PUBKEY`
 - `BANGDIEM.DIEMTHI`: client-encrypted ciphertext in `VARBINARY(MAX)`
 
 ## 5. SQL Scripts
@@ -113,6 +114,7 @@ Files:
 - `database/04_stored_procedures_part_c_support.sql`
 - `database/05_stored_procedures_part_d.sql`
 - `database/06_lab4_client_side_crypto_upgrade.sql`
+- `database/07_fix_nhanvien_pubkey_varchar_max.sql`
 
 ### 5.1 When to use each script
 
@@ -121,6 +123,11 @@ Use this path if you already have the Lab 3 database and want to upgrade it to L
 2. `database/04_stored_procedures_part_c_support.sql`
 3. `database/05_stored_procedures_part_d.sql`
 4. `database/03_seed_data.sql`
+
+If your existing Lab 4 database already works except for employee insert failing with
+`String or binary data would be truncated ... NHANVIEN.PUBKEY`, run:
+1. `database/07_fix_nhanvien_pubkey_varchar_max.sql`
+2. `database/05_stored_procedures_part_d.sql`
 
 Use this path if you want a clean rebuild from scratch:
 1. `database/01_create_database.sql`
@@ -137,6 +144,7 @@ Use this path if you want a clean rebuild from scratch:
 - `04`: keeps support procedures for earlier lab parts
 - `05`: creates the Lab 4 procedures used by the web app
 - `06`: upgrades an existing Lab 3 database to the Lab 4 column sizes/types without deleting existing grade rows
+- `07`: targeted migration that expands `NHANVIEN.PUBKEY` to `VARCHAR(MAX)` for existing databases
 
 ## 6. Stored Procedures Used by the Web App
 
@@ -168,6 +176,7 @@ Lab 4 rules enforced by these procedures:
 - SQL stores client-generated ciphertext directly
 - SQL returns ciphertext directly
 - Ownership checks still run in SQL for class, student, and grade access
+- `SP_INS_PUBLIC_ENCRYPT_NHANVIEN` now accepts `@PUB VARCHAR(MAX)` so full RSA public-key PEM values are stored without truncation
 
 ## 7. Real Environment Configuration
 

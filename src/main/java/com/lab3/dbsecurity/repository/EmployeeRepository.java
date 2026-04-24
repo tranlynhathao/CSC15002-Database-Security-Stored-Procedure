@@ -57,7 +57,7 @@ public class EmployeeRepository {
                 new SqlParameter("LUONG", Types.VARBINARY),
                 new SqlParameter("TENDN", Types.NVARCHAR),
                 new SqlParameter("MK", Types.VARBINARY),
-                new SqlParameter("PUB", Types.NVARCHAR));
+                new SqlParameter("PUB", Types.LONGVARCHAR));
 
     call.execute(
         new MapSqlParameterSource()

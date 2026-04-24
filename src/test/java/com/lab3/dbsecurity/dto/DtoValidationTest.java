@@ -1,6 +1,7 @@
 package com.lab3.dbsecurity.dto;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -64,6 +65,25 @@ class DtoValidationTest {
 
     assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
     assertTrue(messages.contains("Public key is required."));
+  }
+
+  @Test
+  void employeeCreateRequestShouldAllowLongPemPublicKey() {
+    EmployeeCreateRequest request = new EmployeeCreateRequest();
+    request.setManv("NV003");
+    request.setHoten("Test Employee");
+    request.setEmail("employee@example.com");
+    request.setLuongEncrypted("ciphertext");
+    request.setTendn("employeeUser");
+    request.setMkHash("cbb66ff34abf4b0f76c8c8f64d2675c4d59ef2ce");
+    request.setPub("-----BEGIN PUBLIC KEY-----" + "A".repeat(1200) + "-----END PUBLIC KEY-----");
+
+    Set<String> messages =
+        validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
+
+    assertFalse(messages.contains("Public key must be at most 500 characters."));
   }
 
   @Test

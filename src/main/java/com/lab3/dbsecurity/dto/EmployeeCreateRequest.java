@@ -37,7 +37,6 @@ public class EmployeeCreateRequest {
   private String mkHash;
 
   @NotBlank(message = "Public key is required.")
-  @Size(max = 500, message = "Public key must be at most 500 characters.")
   private String pub;
 
   public String getManv() {

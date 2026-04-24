@@ -37,10 +37,22 @@ class Lab04ContractTest {
     assertTrue(proc.contains("@LUONG VARBINARY(MAX)"));
     assertTrue(proc.contains("@TENDN NVARCHAR(100)"));
     assertTrue(proc.contains("@MK    VARBINARY(MAX)"));
-    assertTrue(proc.contains("@PUB   VARCHAR(500)"));
+    assertTrue(proc.contains("@PUB   VARCHAR(MAX)"));
     assertTrue(proc.contains("VALUES (@MANV, @HOTEN, @EMAIL, @LUONG, @TENDN, @MK, @PUB)"));
     assertFalse(proc.contains("HASHBYTES"));
     assertFalse(proc.contains("ENCRYPTBYASYMKEY"));
+  }
+
+  @Test
+  void activeSchemaAndMigrationShouldUsePubkeyVarcharMax() throws IOException {
+    String createTables = read("database/02_create_tables.sql");
+    String upgrade = read("database/06_lab4_client_side_crypto_upgrade.sql");
+    String targetedMigration = read("database/07_fix_nhanvien_pubkey_varchar_max.sql");
+
+    assertTrue(createTables.contains("PUBKEY   VARCHAR(MAX)"));
+    assertTrue(upgrade.contains("ALTER TABLE NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;"));
+    assertTrue(targetedMigration.contains("ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;"));
+    assertFalse(createTables.contains("PUBKEY   VARCHAR(500)"));
   }
 
   @Test
@@ -76,6 +88,7 @@ class Lab04ContractTest {
 
     assertTrue(employeeDto.contains("private String luongEncrypted;"));
     assertFalse(employeeDto.contains("luongPlain"));
+    assertFalse(employeeDto.contains("@Size(max = 500"));
     assertTrue(gradeDto.contains("private String diemthiEncrypted;"));
     assertFalse(gradeDto.contains("diemthiPlain"));
   }
