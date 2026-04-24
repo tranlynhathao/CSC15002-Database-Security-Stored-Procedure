@@ -115,6 +115,7 @@ Files:
 - `database/05_stored_procedures_part_d.sql`
 - `database/06_lab4_client_side_crypto_upgrade.sql`
 - `database/07_fix_nhanvien_pubkey_varchar_max.sql`
+- `database/08_fix_lab4_grade_procedures_no_mk.sql`
 
 ### 5.1 When to use each script
 
@@ -127,6 +128,11 @@ Use this path if you already have the Lab 3 database and want to upgrade it to L
 If your existing Lab 4 database already works except for employee insert failing with
 `String or binary data would be truncated ... NHANVIEN.PUBKEY`, run:
 1. `database/07_fix_nhanvien_pubkey_varchar_max.sql`
+2. `database/05_stored_procedures_part_d.sql`
+
+If your existing Lab 4 database shows
+`Procedure or function 'SP_GET_GRADES_BY_MASV' expects parameter '@MK', which was not supplied`, run:
+1. `database/08_fix_lab4_grade_procedures_no_mk.sql`
 2. `database/05_stored_procedures_part_d.sql`
 
 Use this path if you want a clean rebuild from scratch:
@@ -145,6 +151,7 @@ Use this path if you want a clean rebuild from scratch:
 - `05`: creates the Lab 4 procedures used by the web app
 - `06`: upgrades an existing Lab 3 database to the Lab 4 column sizes/types without deleting existing grade rows
 - `07`: targeted migration that expands `NHANVIEN.PUBKEY` to `VARCHAR(MAX)` for existing databases
+- `08`: targeted migration that recreates the active Lab 4 grade procedures without any `@MK` decryption parameter
 
 ## 6. Stored Procedures Used by the Web App
 
@@ -177,6 +184,7 @@ Lab 4 rules enforced by these procedures:
 - SQL returns ciphertext directly
 - Ownership checks still run in SQL for class, student, and grade access
 - `SP_INS_PUBLIC_ENCRYPT_NHANVIEN` now accepts `@PUB VARCHAR(MAX)` so full RSA public-key PEM values are stored without truncation
+- `SP_GET_GRADES_BY_MASV` now uses only `@MASV` and `@MANV`; it never requires a password/hash parameter and never decrypts `DIEMTHI` in SQL Server
 
 ## 7. Real Environment Configuration
 
@@ -264,6 +272,7 @@ When loading employee information:
 - the encrypted payload contains `MASV`, `MAHP`, `MANV`, and `DIEMTHI`
 - backend sends ciphertext bytes to `SP_UPSERT_GRADE`
 - SQL stores ciphertext directly in `BANGDIEM.DIEMTHI`
+- SQL returns `DIEMTHI` ciphertext directly from `SP_GET_GRADES_BY_MASV`
 - browser decrypts after loading only if the matching private key exists in the current browser session
 - after decryption, the browser verifies that the decrypted context still belongs to the current student/course/employee row; otherwise it shows `Integrity check failed`
 
@@ -294,6 +303,12 @@ sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/02_create_tab
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/04_stored_procedures_part_c_support.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
+```
+
+Existing database fix for stale grade procedure signature:
+```bash
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/08_fix_lab4_grade_procedures_no_mk.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
 ```
 
 ## 11. How to Run the Application

@@ -23,8 +23,7 @@ public class GradeRepository {
             .withProcedureName("SP_GET_GRADES_BY_MASV")
             .withoutProcedureColumnMetaDataAccess()
             .declareParameters(
-                new SqlParameter("MASV", Types.NVARCHAR),
-                new SqlParameter("MANV_QL", Types.NVARCHAR))
+                new SqlParameter("MASV", Types.NVARCHAR), new SqlParameter("MANV", Types.NVARCHAR))
             .returningResultSet(
                 "grades",
                 (rs, rowNum) -> {
@@ -37,7 +36,7 @@ public class GradeRepository {
                 });
 
     Map<String, Object> result =
-        call.execute(new MapSqlParameterSource().addValue("MASV", masv).addValue("MANV_QL", manv));
+        call.execute(new MapSqlParameterSource().addValue("MASV", masv).addValue("MANV", manv));
 
     @SuppressWarnings("unchecked")
     List<GradeDto> list = (List<GradeDto>) result.get("grades");
@@ -53,12 +52,12 @@ public class GradeRepository {
                 new SqlParameter("MASV", Types.NVARCHAR),
                 new SqlParameter("MAHP", Types.NVARCHAR),
                 new SqlParameter("DIEMTHI", Types.VARBINARY),
-                new SqlParameter("MANV_QL", Types.NVARCHAR));
+                new SqlParameter("MANV", Types.NVARCHAR));
     call.execute(
         new MapSqlParameterSource()
             .addValue("MASV", masv)
             .addValue("MAHP", mahp)
             .addValue("DIEMTHI", diemthiEncrypted)
-            .addValue("MANV_QL", manv));
+            .addValue("MANV", manv));
   }
 }

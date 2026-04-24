@@ -105,6 +105,29 @@ class Lab04ContractTest {
     assertTrue(gradesJs.contains("Integrity check failed"));
   }
 
+  @Test
+  void gradeProceduresShouldNotRequireMkOrSqlSideDecryption() throws IOException {
+    String sql = read("database/05_stored_procedures_part_d.sql");
+    String getGradesProc = extractProcedure(sql, "SP_GET_GRADES_BY_MASV");
+    String upsertProc = extractProcedure(sql, "SP_UPSERT_GRADE");
+    String gradeRepository = read("src/main/java/com/lab3/dbsecurity/repository/GradeRepository.java");
+
+    assertTrue(getGradesProc.contains("@MASV NVARCHAR(20)"));
+    assertTrue(getGradesProc.contains("@MANV NVARCHAR(20)"));
+    assertFalse(getGradesProc.contains("@MK"));
+    assertTrue(getGradesProc.contains("bd.DIEMTHI"));
+    assertFalse(getGradesProc.contains("DECRYPTBYASYMKEY"));
+    assertFalse(getGradesProc.contains("OPEN SYMMETRIC KEY"));
+
+    assertTrue(upsertProc.contains("@MANV NVARCHAR(20)"));
+    assertFalse(upsertProc.contains("@MK"));
+    assertFalse(upsertProc.contains("ENCRYPTBYASYMKEY"));
+
+    assertTrue(gradeRepository.contains("new SqlParameter(\"MANV\", Types.NVARCHAR)"));
+    assertFalse(gradeRepository.contains("MANV_QL"));
+    assertFalse(gradeRepository.contains("\"MK\""));
+  }
+
   private String read(String relativePath) throws IOException {
     return Files.readString(Path.of(relativePath));
   }

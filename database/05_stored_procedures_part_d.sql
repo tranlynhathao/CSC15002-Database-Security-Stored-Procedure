@@ -398,8 +398,8 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE SP_GET_GRADES_BY_MASV
-    @MASV    NVARCHAR(20),
-    @MANV_QL NVARCHAR(20)
+    @MASV NVARCHAR(20),
+    @MANV NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -409,7 +409,7 @@ BEGIN
         FROM SINHVIEN sv
         JOIN LOP l ON l.MALOP = sv.MALOP
         WHERE sv.MASV = @MASV
-          AND l.MANV = @MANV_QL
+          AND l.MANV = @MANV
     )
     BEGIN
         RAISERROR(N'You do not have permission to view grades for this student.', 16, 1);
@@ -429,10 +429,10 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE SP_UPSERT_GRADE
-    @MASV    NVARCHAR(20),
-    @MAHP    NVARCHAR(20),
+    @MASV NVARCHAR(20),
+    @MAHP NVARCHAR(20),
     @DIEMTHI VARBINARY(MAX),
-    @MANV_QL NVARCHAR(20)
+    @MANV NVARCHAR(20)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -448,7 +448,7 @@ BEGIN
         FROM SINHVIEN sv
         JOIN LOP l ON l.MALOP = sv.MALOP
         WHERE sv.MASV = @MASV
-          AND l.MANV = @MANV_QL
+          AND l.MANV = @MANV
     )
     BEGIN
         RAISERROR(N'You do not have permission to enter grades for this student.', 16, 1);
