@@ -91,6 +91,20 @@ BEGIN TRY
         PUBKEY = @PubNv002
     WHERE MANV = 'NV002';
 
+    IF NOT EXISTS (
+        SELECT 1
+        FROM NHANVIEN
+        WHERE PUBKEY IS NULL OR LTRIM(RTRIM(PUBKEY)) = ''
+    )
+    BEGIN
+        ALTER TABLE NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NOT NULL;
+        PRINT N'NHANVIEN.PUBKEY was finalized as VARCHAR(MAX) NOT NULL.';
+    END
+    ELSE
+    BEGIN
+        PRINT N'NHANVIEN.PUBKEY was expanded to VARCHAR(MAX), but NOT NULL was skipped because some rows still have blank public keys.';
+    END
+
     PRINT N'Lab 4 upgrade script applied. NHANVIEN.PUBKEY now uses VARCHAR(MAX). Existing BANGDIEM rows were preserved.';
     PRINT N'If old Lab 3 grade rows were encrypted on the SQL Server side, they may remain undecryptable in the Lab 4 browser flow until those grades are re-entered by the owning employee.';
     PRINT N'Run 05_stored_procedures_part_d.sql again after this script.';

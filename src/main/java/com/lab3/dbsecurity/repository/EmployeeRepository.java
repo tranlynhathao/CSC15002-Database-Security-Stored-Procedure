@@ -70,6 +70,19 @@ public class EmployeeRepository {
             .addValue("PUB", request.getPub()));
   }
 
+  public void updatePublicKey(String manv, String publicKeyPem) {
+    SimpleJdbcCall call =
+        new SimpleJdbcCall(jdbc)
+            .withProcedureName("SP_UPDATE_NHANVIEN_PUBLIC_KEY")
+            .withoutProcedureColumnMetaDataAccess()
+            .declareParameters(
+                new SqlParameter("MANV", Types.NVARCHAR),
+                new SqlParameter("PUB", Types.LONGVARCHAR));
+
+    call.execute(
+        new MapSqlParameterSource().addValue("MANV", manv).addValue("PUB", publicKeyPem));
+  }
+
   private Employee mapEmployee(java.sql.ResultSet rs) throws java.sql.SQLException {
     return new Employee(
         rs.getString("MANV"),

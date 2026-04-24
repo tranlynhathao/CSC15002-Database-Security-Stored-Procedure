@@ -70,7 +70,19 @@ BEGIN TRY
 
     ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;
 
-    PRINT N'NHANVIEN.PUBKEY migrated to VARCHAR(MAX).';
+    IF NOT EXISTS (
+        SELECT 1
+        FROM dbo.NHANVIEN
+        WHERE PUBKEY IS NULL OR LTRIM(RTRIM(PUBKEY)) = ''
+    )
+    BEGIN
+        ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NOT NULL;
+        PRINT N'NHANVIEN.PUBKEY migrated to VARCHAR(MAX) NOT NULL.';
+    END
+    ELSE
+    BEGIN
+        PRINT N'NHANVIEN.PUBKEY migrated to VARCHAR(MAX), but NOT NULL was skipped because some rows still have blank public keys.';
+    END
     PRINT N'Note: SQL Server cannot keep a UNIQUE index directly on VARCHAR(MAX).';
     PRINT N'Duplicate public-key checks remain enforced in SP_INS_PUBLIC_ENCRYPT_NHANVIEN.';
 END TRY

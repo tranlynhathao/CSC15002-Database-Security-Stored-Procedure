@@ -25,7 +25,7 @@ CREATE TABLE NHANVIEN (
     MATKHAU  VARBINARY(MAX)  NOT NULL,
     -- SQL Server cannot enforce UNIQUE directly on VARCHAR(MAX); duplicates are
     -- checked in the Lab 4 stored procedures before insert.
-    PUBKEY   VARCHAR(MAX)    NULL
+    PUBKEY   VARCHAR(MAX)    NOT NULL
 );
 GO
 

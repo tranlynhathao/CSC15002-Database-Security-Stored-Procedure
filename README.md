@@ -25,7 +25,7 @@ Relevant modules:
 - Data access layer: `repository/`
 - DTOs/models: `dto/`, `model/`
 - Session/auth: `security/`
-- SQL setup: `database/01` to `database/07`
+- SQL setup: `database/01` to `database/09`
 
 Existing Lab 3 coverage that was preserved:
 - Employee login
@@ -86,6 +86,9 @@ Reason:
 - Private key: never stored in SQL Server
 - Private key is kept only in the current browser session and downloaded immediately as a PEM backup when a new employee is created
 - The dashboard provides explicit import, export, and clear-key controls for the current employee
+- Private-key import accepts the PEM exported by this app even if the file uses LF, CRLF, leading/trailing spaces, UTF-8 BOM, or a `data:` URL wrapper
+- Encrypted PEM files with the header `-----BEGIN ENCRYPTED PRIVATE KEY-----` are rejected with a clear message because this lab implementation currently supports only the unencrypted Lab 04 PEM exported by the browser
+- Public-key parsing for salary and grade encryption uses the same shared PEM/base64 normalization logic, so client-side RSA no longer calls `atob()` on raw PEM text
 - If the matching private key is not available in the current browser session, the UI shows the encrypted state and does not invent decrypted values
 - For lab purposes, the private key is kept client-side only. In production, it should be protected with secure storage or an encrypted PEM/passphrase workflow.
 
@@ -116,6 +119,7 @@ Files:
 - `database/06_lab4_client_side_crypto_upgrade.sql`
 - `database/07_fix_nhanvien_pubkey_varchar_max.sql`
 - `database/08_fix_lab4_grade_procedures_no_mk.sql`
+- `database/09_lab4_public_key_repair_flow.sql`
 
 ### 5.1 When to use each script
 
@@ -129,6 +133,11 @@ If your existing Lab 4 database already works except for employee insert failing
 `String or binary data would be truncated ... NHANVIEN.PUBKEY`, run:
 1. `database/07_fix_nhanvien_pubkey_varchar_max.sql`
 2. `database/05_stored_procedures_part_d.sql`
+
+If your existing Lab 4 database still contains employees with broken or truncated public keys, run:
+1. `database/07_fix_nhanvien_pubkey_varchar_max.sql`
+2. `database/09_lab4_public_key_repair_flow.sql`
+3. `database/05_stored_procedures_part_d.sql`
 
 If your existing Lab 4 database shows
 `Procedure or function 'SP_GET_GRADES_BY_MASV' expects parameter '@MK', which was not supplied`, run:
@@ -152,6 +161,7 @@ Use this path if you want a clean rebuild from scratch:
 - `06`: upgrades an existing Lab 3 database to the Lab 4 column sizes/types without deleting existing grade rows
 - `07`: targeted migration that expands `NHANVIEN.PUBKEY` to `VARCHAR(MAX)` for existing databases
 - `08`: targeted migration that recreates the active Lab 4 grade procedures without any `@MK` decryption parameter
+- `09`: targeted repair helper that recreates the public-key update procedure and prints diagnostics for invalid/truncated employee keys
 
 ## 6. Stored Procedures Used by the Web App
 
@@ -160,6 +170,7 @@ Authentication and employee procedures:
 - `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN`
 - `SP_SEL_NHANVIEN_BY_MANV`
 - `SP_SEL_ALL_NHANVIEN`
+- `SP_UPDATE_NHANVIEN_PUBLIC_KEY`
 
 Class procedures:
 - `SP_GET_CLASSES_BY_MANV`
@@ -311,6 +322,59 @@ sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/08_fix_lab4_g
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
 ```
 
+Existing database fix for invalid/truncated employee public keys:
+```bash
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/07_fix_nhanvien_pubkey_varchar_max.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/09_lab4_public_key_repair_flow.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
+```
+
+Manual PUBKEY diagnostic check for old data:
+```sql
+SELECT
+    MANV,
+    TENDN,
+    LEN(PUBKEY) AS PubKeyLength,
+    LEFT(PUBKEY, 50) AS StartsWith,
+    RIGHT(PUBKEY, 50) AS EndsWith
+FROM NHANVIEN;
+```
+
+Important note:
+- Changing `NHANVIEN.PUBKEY` to `VARCHAR(MAX)` prevents future truncation, but it does not repair rows that were already truncated before the migration.
+- If an employee `PUBKEY` value is truncated or malformed, client-side grade encryption and salary decryption will fail for that employee.
+- A valid RSA public key PEM must contain both `-----BEGIN PUBLIC KEY-----` and `-----END PUBLIC KEY-----`.
+- In that case you must recreate or update that employee with a new full key pair.
+- If the old truncated key was already used to encrypt `LUONG` or `DIEMTHI`, those ciphertext values must also be re-encrypted with the new valid key pair.
+
+### 10.1 Public Key Repair / Invalid Key
+
+Why the error happens:
+- Older databases may still contain `PUBKEY` values that were truncated before the `VARCHAR(MAX)` migration.
+- Some rows may contain fake placeholder data instead of a real RSA public key PEM.
+- The browser must import `NHANVIEN.PUBKEY` as an RSA-OAEP SHA-256 public key before encrypting `DIEMTHI`, so malformed keys now fail fast instead of silently saving bad data.
+
+What the app does now:
+- Before encrypting a grade, the browser validates that the signed-in employee has a usable RSA public key.
+- The Employee Management screen shows whether each employee row has a valid Lab 4 public key.
+- The signed-in employee can use `Repair Key` / `Regenerate Key` on their own row to generate a new RSA-2048 key pair in the browser.
+- The app updates only `NHANVIEN.PUBKEY` in SQL Server and immediately downloads the new private key PEM.
+
+Important warning:
+- Regenerating the key pair does not magically fix old ciphertext.
+- Existing `LUONG` and `DIEMTHI` encrypted with the old key will be undecryptable with the new private key unless you re-encrypt them.
+- Do not silently regenerate a key pair for an employee who still needs to decrypt old ciphertext unless you have a re-encryption plan.
+
+Clean demo preparation:
+1. Run `database/07_fix_nhanvien_pubkey_varchar_max.sql`
+2. Run `database/09_lab4_public_key_repair_flow.sql`
+3. Sign in as the employee you want to demo
+4. Open Employee Management
+5. On the signed-in employee row, click `Repair Key` or `Regenerate Key`
+6. Save the downloaded private key PEM
+7. Import that private key on Dashboard when needed
+8. If you need a fully clean demo account with decryptable salary from the start, create a brand-new employee through the app and use that employee for class/student/grade demo data
+
 ## 11. How to Run the Application
 
 Prerequisites:
@@ -371,6 +435,7 @@ Recommended settings:
    - private key is downloaded
    - private key is available in the current browser session
    - employee appears in the employee list
+   - the downloaded file uses the standard PKCS#8 PEM header `-----BEGIN PRIVATE KEY-----`
 
 ### 13.3 Salary decryption
 1. Sign in as the newly created employee
@@ -392,6 +457,29 @@ Recommended settings:
 3. Reload the grade page
 4. Confirm the grade decrypts only when the matching private key is available
 5. Confirm copying ciphertext across student/course rows results in `Integrity check failed`
+
+### 13.7 Private key import
+1. Create a new employee and keep the downloaded private key PEM
+2. Sign out or clear the session key
+3. Sign in again as that employee
+4. Click `Import private key`
+5. Select the PEM file exported by this app
+6. Confirm the dashboard decrypts salary and the grade page decrypts `DIEMTHI`
+7. If you intentionally select a wrong file, the UI should show a clear message such as:
+   - `Invalid PEM file`
+   - `This is not a PRIVATE KEY file.`
+   - `Encrypted private key PEM is not supported yet. Please import the unencrypted Lab 04 private key PEM exported by this app.`
+   - `The selected key does not match this employee.`
+8. If grade encryption still fails for an old employee with a message like `The employee public key is invalid or truncated...`, run the PUBKEY length query above and recreate/update that employee key after applying the `VARCHAR(MAX)` migration
+
+### 13.8 Public key repair for old employees
+1. Sign in as an older employee whose `PUBKEY` is invalid or truncated
+2. Open Employee Management
+3. On the signed-in employee row, click `Repair Key` or `Regenerate Key`
+4. Read and confirm the warning that old `LUONG/DIEMTHI` ciphertext encrypted with the old key may need re-encryption
+5. Keep the downloaded private key PEM
+6. Refresh Dashboard and confirm the employee row now shows `Valid Lab 04 key`
+7. Re-enter any grade data that must be decryptable with the new key
 
 ## 14. SQL Profiler Guidance
 
@@ -435,6 +523,7 @@ Expected conclusion:
 - Password change must update only the stored SHA1 password hash.
 - Password change must not regenerate the RSA key pair, or old ciphertext may become undecryptable.
 - This project does not implement employee password change yet; the correct future behavior is to keep the same key pair and, if needed, re-protect the same private key with a new passphrase on the client side.
+- The private key never goes to the Java backend or SQL Server during import, export, storage, or decryption.
 
 ## 16. Files Changed for Lab 4
 

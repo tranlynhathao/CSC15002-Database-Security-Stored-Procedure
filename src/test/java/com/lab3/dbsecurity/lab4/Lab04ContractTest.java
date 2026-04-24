@@ -44,20 +44,41 @@ class Lab04ContractTest {
   }
 
   @Test
+  void publicKeyRepairProcedureShouldUseVarcharMaxAndOnlyUpdatePubkey() throws IOException {
+    String sql = read("database/05_stored_procedures_part_d.sql");
+    String proc = extractProcedure(sql, "SP_UPDATE_NHANVIEN_PUBLIC_KEY");
+
+    assertTrue(proc.contains("@MANV NVARCHAR(20)"));
+    assertTrue(proc.contains("@PUB  VARCHAR(MAX)"));
+    assertTrue(proc.contains("SET PUBKEY = @PUB"));
+    assertFalse(proc.contains("PRIVATE KEY"));
+    assertFalse(proc.contains("DECRYPTBYASYMKEY"));
+    assertFalse(proc.contains("ENCRYPTBYASYMKEY"));
+  }
+
+  @Test
   void activeSchemaAndMigrationShouldUsePubkeyVarcharMax() throws IOException {
     String createTables = read("database/02_create_tables.sql");
     String upgrade = read("database/06_lab4_client_side_crypto_upgrade.sql");
     String targetedMigration = read("database/07_fix_nhanvien_pubkey_varchar_max.sql");
+    String repairFlow = read("database/09_lab4_public_key_repair_flow.sql");
 
-    assertTrue(createTables.contains("PUBKEY   VARCHAR(MAX)"));
+    assertTrue(createTables.contains("PUBKEY   VARCHAR(MAX)    NOT NULL"));
     assertTrue(upgrade.contains("ALTER TABLE NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;"));
+    assertTrue(upgrade.contains("ALTER TABLE NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NOT NULL;"));
     assertTrue(targetedMigration.contains("ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;"));
+    assertTrue(targetedMigration.contains("ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NOT NULL;"));
+    assertTrue(repairFlow.contains("ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NULL;"));
+    assertTrue(repairFlow.contains("ALTER TABLE dbo.NHANVIEN ALTER COLUMN PUBKEY VARCHAR(MAX) NOT NULL;"));
     assertFalse(createTables.contains("PUBKEY   VARCHAR(500)"));
   }
 
   @Test
   void activeRuntimeAndSeedScriptsShouldNotUseHashbytes() throws IOException {
-    assertFalse(read("database/03_seed_data.sql").contains("HASHBYTES"));
+    String seed = read("database/03_seed_data.sql");
+    assertFalse(seed.contains("HASHBYTES"));
+    assertTrue(seed.contains("-----BEGIN PUBLIC KEY-----"));
+    assertFalse(seed.contains("PUBPUB"));
     assertFalse(read("database/05_stored_procedures_part_d.sql").contains("HASHBYTES"));
   }
 
@@ -103,6 +124,8 @@ class Lab04ContractTest {
     assertTrue(gradesJs.contains("manv: normalizeCode(employee?.manv)"));
     assertTrue(gradesJs.contains("function decodeVerifiedGradePayload"));
     assertTrue(gradesJs.contains("Integrity check failed"));
+    assertTrue(gradesJs.contains("inspectEmployeePublicKey(employee.pubkey)"));
+    assertTrue(gradesJs.contains("showModalError(\"gradeModal\", publicKeyState.message)"));
   }
 
   @Test
@@ -126,6 +149,47 @@ class Lab04ContractTest {
     assertTrue(gradeRepository.contains("new SqlParameter(\"MANV\", Types.NVARCHAR)"));
     assertFalse(gradeRepository.contains("MANV_QL"));
     assertFalse(gradeRepository.contains("\"MK\""));
+  }
+
+  @Test
+  void frontendPemImportShouldNormalizePemAndShowHelpfulErrors() throws IOException {
+    String cryptoJs = read("src/main/resources/static/assets/js/crypto.js");
+
+    assertTrue(cryptoJs.contains("function stripUtf8Bom"));
+    assertTrue(cryptoJs.contains("function decodeHtmlEntities"));
+    assertTrue(cryptoJs.contains("function decodeDataUrlToText"));
+    assertTrue(cryptoJs.contains("function normalizeBase64"));
+    assertTrue(cryptoJs.contains("function parsePem"));
+    assertTrue(cryptoJs.contains(".replace(/\\\\n/g, \"\\n\")"));
+    assertTrue(cryptoJs.contains("truncatedEmployeePublicKeyMessage"));
+    assertTrue(cryptoJs.contains("invalidEmployeePublicKeyMessage"));
+    assertTrue(cryptoJs.contains("Encrypted private key PEM is not supported yet."));
+    assertTrue(cryptoJs.contains("This is not a PRIVATE KEY file."));
+    assertTrue(cryptoJs.contains("Private key algorithm does not match RSA-OAEP SHA-256."));
+    assertTrue(cryptoJs.contains("The selected key does not match this employee."));
+    assertTrue(cryptoJs.contains("The employee public key is invalid or truncated."));
+    assertTrue(cryptoJs.contains("Please recreate/update this employee key after running the PUBKEY VARCHAR(MAX) migration."));
+    assertTrue(cryptoJs.contains("Invalid employee public key. Please recreate or update this employee's public key."));
+    assertTrue(
+        cryptoJs.contains(
+            "This employee does not have a valid RSA public key. Please create a new key pair for this employee or recreate the employee after running the PUBKEY migration."));
+    assertTrue(cryptoJs.contains("function inspectEmployeePublicKey"));
+    assertTrue(cryptoJs.contains("application/x-pem-file"));
+    assertFalse(cryptoJs.contains("atob(normalized);"));
+  }
+
+  @Test
+  void employeeManagementShouldOfferSignedInUserKeyRepairFlow() throws IOException {
+    String employeesJs = read("src/main/resources/static/assets/js/employees.js");
+    String controller = read("src/main/java/com/lab3/dbsecurity/controller/EmployeeController.java");
+    String repository = read("src/main/java/com/lab3/dbsecurity/repository/EmployeeRepository.java");
+
+    assertTrue(employeesJs.contains("KEY_REPAIR_WARNING"));
+    assertTrue(employeesJs.contains("Repair Key"));
+    assertTrue(employeesJs.contains("Regenerate Key"));
+    assertTrue(employeesJs.contains("/api/employees/${encodeURIComponent(manv)}/pubkey"));
+    assertTrue(controller.contains("@PutMapping(\"/{manv}/pubkey\")"));
+    assertTrue(repository.contains("SP_UPDATE_NHANVIEN_PUBLIC_KEY"));
   }
 
   private String read(String relativePath) throws IOException {

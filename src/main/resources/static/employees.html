@@ -54,7 +54,7 @@
 
         <div class="content-area">
           <div class="page-note">
-            When you add an employee, this browser generates an RSA-2048 key pair, hashes the password with SHA-1, encrypts the salary with the generated public key, and keeps the private key only in the current browser session. A PEM backup is downloaded immediately so you can import it later when needed.
+            When you add an employee, this browser generates an RSA-2048 key pair, hashes the password with SHA-1, encrypts the salary with the generated public key, and keeps the private key only in the current browser session. A PEM backup is downloaded immediately so you can import it later when needed. If an older employee shows an invalid or truncated public key, use the repair action on your own row after the PUBKEY `VARCHAR(MAX)` migration.
           </div>
 
           <div class="card">
@@ -70,13 +70,14 @@
                     <th>Email</th>
                     <th>Username</th>
                     <th>Salary</th>
+                    <th>Public key</th>
                     <th>Private key</th>
                     <th class="text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="employeeTableBody">
                   <tr>
-                    <td colspan="7" class="text-center text-muted" style="padding: 32px">
+                    <td colspan="8" class="text-center text-muted" style="padding: 32px">
                       <span class="spinner"></span>&nbsp; Loading...
                     </td>
                   </tr>
@@ -122,7 +123,7 @@
           <div class="form-group">
             <label for="formEmployeePassword">Password *</label>
             <input type="password" id="formEmployeePassword" placeholder="Enter password" maxlength="100" autocomplete="new-password" />
-            <div class="field-help">The password is converted to a SHA1 hash in this browser. The generated private key stays only in this browser session and is downloaded as a PEM backup after creation.</div>
+            <div class="field-help">The password is converted to a SHA1 hash in this browser. The generated private key stays only in this browser session and is downloaded as a PEM backup after creation. For an old employee with a broken public key, use the repair action on that signed-in employee row instead of storing a private key in SQL Server.</div>
           </div>
         </div>
         <div class="modal-footer">

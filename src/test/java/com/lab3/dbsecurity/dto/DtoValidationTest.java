@@ -87,6 +87,19 @@ class DtoValidationTest {
   }
 
   @Test
+  void employeePublicKeyUpdateRequestShouldRequirePublicKey() {
+    EmployeePublicKeyUpdateRequest request = new EmployeePublicKeyUpdateRequest();
+    request.setPub("   ");
+
+    Set<String> messages =
+        validator.validate(request).stream()
+            .map(ConstraintViolation::getMessage)
+            .collect(Collectors.toSet());
+
+    assertTrue(messages.contains("Public key is required."));
+  }
+
+  @Test
   void studentDtoShouldRejectFutureBirthDateAndWhitespaceUsername() {
     StudentDto dto = new StudentDto();
     dto.setMasv("SV001");

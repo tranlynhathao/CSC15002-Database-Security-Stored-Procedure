@@ -245,6 +245,12 @@ function wireModal() {
         return;
       }
 
+      const publicKeyState = await CryptoLab4.inspectEmployeePublicKey(employee.pubkey);
+      if (!publicKeyState.valid) {
+        showModalError("gradeModal", publicKeyState.message);
+        return;
+      }
+
       showLoading();
       try {
         const plaintextPayload = buildEncryptedGradePayload(employee, payload);

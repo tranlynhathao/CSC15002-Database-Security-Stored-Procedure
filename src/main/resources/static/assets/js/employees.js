@@ -1,5 +1,7 @@
 let employeesData = [];
 const EMPLOYEE_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
+const KEY_REPAIR_WARNING =
+  "This will generate a new RSA-2048 key pair in this browser and update only NHANVIEN.PUBKEY for the signed-in employee. Existing LUONG/DIEMTHI encrypted with the old key cannot be decrypted with the new key unless those values are re-encrypted. Continue?";
 
 window.addEventListener("DOMContentLoaded", async () => {
   await requireAuth();
@@ -27,10 +29,11 @@ async function loadEmployees() {
 async function renderEmployees(employees) {
   const tableBody = document.getElementById("employeeTableBody");
   if (!tableBody) return;
+  const signedInEmployee = getCurrentEmployee();
 
   if (!employees.length) {
     tableBody.innerHTML = `
-      <tr><td colspan="7">
+      <tr><td colspan="8">
         <div class="empty-state">
           <div class="icon">EMP</div>
           <p>No employees are available.</p>
@@ -41,19 +44,32 @@ async function renderEmployees(employees) {
 
   const rows = await Promise.all(
     employees.map(async (employee) => {
-      const hasPrivateKey = await CryptoLab4.hasPrivateKeyForEmployee(employee.manv, employee.pubkey);
-      const decryptedSalary = await CryptoLab4.tryDecryptForEmployee(
-        employee.manv,
-        employee.pubkey,
-        employee.luongEncrypted,
-      );
+      const publicKeyState = await CryptoLab4.inspectEmployeePublicKey(employee.pubkey);
+      const hasPrivateKey = publicKeyState.valid
+        ? await CryptoLab4.hasPrivateKeyForEmployee(employee.manv, employee.pubkey)
+        : false;
+      const decryptedSalary = publicKeyState.valid
+        ? await CryptoLab4.tryDecryptForEmployee(
+            employee.manv,
+            employee.pubkey,
+            employee.luongEncrypted,
+          )
+        : null;
       const salaryLabel = decryptedSalary
         ? CryptoLab4.formatMoneyFromPlaintext(decryptedSalary)
-        : "Encrypted - key unavailable";
+        : publicKeyState.valid
+          ? "Encrypted - key unavailable"
+          : "Encrypted - employee public key invalid";
+      const publicKeyLabel = publicKeyState.valid ? "Valid Lab 04 key" : "Invalid / truncated";
       const keyLabel = hasPrivateKey ? "Available in session" : "Not in this session";
       const exportButton = hasPrivateKey
         ? `<button class="btn btn-sm btn-secondary" onclick="exportPrivateKey('${encodeURIComponent(employee.manv)}')">Export Key</button>`
         : "";
+      const repairButton =
+        normalizeCode(signedInEmployee?.manv) === normalizeCode(employee.manv)
+          ? `<button class="btn btn-sm btn-primary" onclick="repairOwnEmployeeKey('${encodeURIComponent(employee.manv)}')">${publicKeyState.valid ? "Regenerate Key" : "Repair Key"}</button>`
+          : "";
+      const actions = [repairButton, exportButton].filter(Boolean).join(" ");
 
       return `
         <tr>
@@ -62,8 +78,9 @@ async function renderEmployees(employees) {
           <td>${escapeHtml(employee.email || "-")}</td>
           <td>${escapeHtml(employee.tendn || "-")}</td>
           <td>${escapeHtml(salaryLabel)}</td>
+          <td><span class="badge ${publicKeyState.valid ? "badge-success" : "badge-danger"}" title="${escapeHtml(publicKeyState.message)}">${escapeHtml(publicKeyLabel)}</span></td>
           <td><span class="badge ${hasPrivateKey ? "badge-success" : "badge-encrypt"}">${escapeHtml(keyLabel)}</span></td>
-          <td class="actions">${exportButton}</td>
+          <td class="actions">${actions || "-"}</td>
         </tr>
       `;
     }),
@@ -215,5 +232,50 @@ function exportPrivateKey(encodedManv) {
   CryptoLab4.downloadPrivateKey(manv, record.privatePem);
 }
 
+function normalizeCode(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+async function repairOwnEmployeeKey(encodedManv) {
+  const manv = decodeURIComponent(encodedManv);
+  const signedInEmployee = getCurrentEmployee();
+  if (!signedInEmployee?.manv || normalizeCode(signedInEmployee.manv) !== normalizeCode(manv)) {
+    showToast("You may only regenerate the Lab 04 RSA key pair for the signed-in employee.", "warn", 4500);
+    return;
+  }
+
+  if (!confirmAction(KEY_REPAIR_WARNING)) {
+    return;
+  }
+
+  showLoading();
+  try {
+    const keyMaterial = await CryptoLab4.generateEmployeeKeyMaterial();
+    const response = await api.put(`/api/employees/${encodeURIComponent(manv)}/pubkey`, {
+      pub: keyMaterial.publicPem,
+    });
+
+    if (response && response.success) {
+      await CryptoLab4.storePrivateKey(manv, keyMaterial.publicPem, keyMaterial.privatePem);
+      CryptoLab4.downloadPrivateKey(manv, keyMaterial.privatePem);
+      showToast(
+        response.message ||
+          "A new Lab 04 RSA key pair was generated. Existing salary/grade ciphertext encrypted with the old key must be re-encrypted if you still need to decrypt it.",
+        "success",
+        6000,
+      );
+      await requireAuth();
+      await loadEmployees();
+    } else {
+      showToast(response?.message || "Unable to regenerate the Lab 04 RSA key pair.", "error", 5000);
+    }
+  } catch (error) {
+    showToast(error?.message || "Unable to regenerate the Lab 04 RSA key pair.", "error", 5000);
+  } finally {
+    hideLoading();
+  }
+}
+
 window.openAddEmployeeModal = openAddEmployeeModal;
 window.exportPrivateKey = exportPrivateKey;
+window.repairOwnEmployeeKey = repairOwnEmployeeKey;
