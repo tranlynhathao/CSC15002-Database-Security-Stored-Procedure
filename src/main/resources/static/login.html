@@ -24,7 +24,7 @@
           <div class="login-brand-divider"></div>
 
           <div class="login-feature-list">
-            <div class="login-feature-item">Employee login with MANV + client-side SHA1 hash</div>
+            <div class="login-feature-item">Employee login with TENDN + client-side SHA1 hash</div>
             <div class="login-feature-item">Salary encrypted in the browser before insertion</div>
             <div class="login-feature-item">Grades encrypted in the browser before insertion</div>
             <div class="login-feature-item">Private keys stay only in the current browser session</div>
@@ -36,20 +36,21 @@
         <div class="login-form-wrap">
           <div class="login-form-header">
             <h2>Sign in</h2>
-            <p>Enter your employee ID and password to continue</p>
+            <p>Enter your username and password to continue</p>
           </div>
 
           <div class="page-note" style="margin-bottom: 20px">
-            Lab 4 keeps the <strong>MANV + MATKHAU</strong> login model, but the password is hashed with <code>SHA-1</code> in this browser before it is sent to the backend.
+            Lab 4 hashes the password with <code>SHA-1</code> in this browser, then authenticates through
+            <code>SP_SEL_PUBLIC_ENCRYPT_NHANVIEN(TENDN, MK)</code>.
           </div>
 
           <div id="loginError" class="alert alert-error" style="display: none"></div>
 
           <form id="loginForm" autocomplete="off">
             <div class="form-group">
-              <label for="manv">Employee ID (MANV)</label>
-              <input type="text" id="manv" name="manv" placeholder="Example: NV001" autocomplete="username" required />
-              <div class="field-help">Use a seeded employee ID such as NV001.</div>
+              <label for="tendn">Username (TENDN)</label>
+              <input type="text" id="tendn" name="tendn" placeholder="Example: andrewCarter" autocomplete="username" required />
+              <div class="field-help">Use a seeded username such as andrewCarter.</div>
             </div>
 
             <div class="form-group" style="margin-bottom: 24px">
@@ -70,7 +71,7 @@
                 <div class="sample-account-meta">Manages L001, L002</div>
               </div>
               <div class="sample-account-creds">
-                <span class="sample-cred">NV001</span>
+                <span class="sample-cred">andrewCarter</span>
                 <span class="sample-cred">nv001pass</span>
               </div>
             </div>
@@ -81,7 +82,7 @@
                 <div class="sample-account-meta">Manages L003, L004</div>
               </div>
               <div class="sample-account-creds">
-                <span class="sample-cred">NV002</span>
+                <span class="sample-cred">bellaMorgan</span>
                 <span class="sample-cred">nv002pass</span>
               </div>
             </div>
@@ -117,14 +118,14 @@
           errorBox.style.display = "none";
           clearFieldErrors(form);
 
-          const manvInput = document.getElementById("manv");
+          const tendnInput = document.getElementById("tendn");
           const matkhauInput = document.getElementById("matkhau");
-          const manv = manvInput.value.trim().toUpperCase();
+          const tendn = tendnInput.value.trim();
           const matkhau = matkhauInput.value;
 
           let hasError = false;
-          if (!manv) {
-            setFieldError(manvInput, "Employee ID is required.");
+          if (!tendn) {
+            setFieldError(tendnInput, "Username is required.");
             hasError = true;
           }
           if (!matkhau) {
@@ -132,7 +133,7 @@
             hasError = true;
           }
           if (hasError) {
-            (form.querySelector(".input-invalid") || manvInput).focus();
+            (form.querySelector(".input-invalid") || tendnInput).focus();
             return;
           }
 
@@ -141,7 +142,7 @@
 
           try {
             const matkhauHash = await CryptoLab4.sha1Hex(matkhau);
-            const response = await api.post("/api/auth/login", { manv, matkhauHash });
+            const response = await api.post("/api/auth/login", { tendn, matkhauHash });
             if (response && response.success) {
               window.location.href = "/dashboard.html";
             } else {

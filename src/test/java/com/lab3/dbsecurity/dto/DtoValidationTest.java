@@ -32,9 +32,9 @@ class DtoValidationTest {
   }
 
   @Test
-  void loginRequestShouldRequireManvAndClientHash() {
+  void loginRequestShouldRequireUsernameAndClientHash() {
     LoginRequest request = new LoginRequest();
-    request.setManv("   ");
+    request.setTendn("   ");
     request.setMatkhauHash("not-a-sha1");
 
     Set<String> messages =
@@ -42,7 +42,7 @@ class DtoValidationTest {
             .map(ConstraintViolation::getMessage)
             .collect(Collectors.toSet());
 
-    assertTrue(messages.contains("Employee ID is required."));
+    assertTrue(messages.contains("Username is required."));
     assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
   }
 

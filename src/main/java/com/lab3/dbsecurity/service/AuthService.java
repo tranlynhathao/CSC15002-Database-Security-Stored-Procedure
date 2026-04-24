@@ -18,12 +18,11 @@ public class AuthService {
   @Autowired private AuthRepository authRepository;
 
   public Employee login(LoginRequest request) {
-    String manv =
-        request.getManv() == null ? "" : request.getManv().trim().toUpperCase(Locale.ROOT);
+    String tendn = request.getTendn() == null ? "" : request.getTendn().trim();
     String matkhauHash = request.getMatkhauHash() == null ? "" : request.getMatkhauHash().trim();
 
-    if (manv.isBlank()) {
-      throw new BusinessException("Employee ID is required.");
+    if (tendn.isBlank()) {
+      throw new BusinessException("Username is required.");
     }
     if (matkhauHash.isBlank()) {
       throw new BusinessException("Client-side password hash is required.");
@@ -31,9 +30,11 @@ public class AuthService {
 
     try {
       byte[] hashBytes = BinaryCodec.fromHex(matkhauHash);
-      Employee employee = authRepository.login(manv, hashBytes);
+      Employee loginResult = authRepository.login(tendn, hashBytes);
+      Employee employee =
+          loginResult == null ? null : authRepository.findByManv(loginResult.getManv());
       if (employee == null) {
-        throw new BusinessException("Employee ID or password is incorrect.");
+        throw new BusinessException("Username or password is incorrect.");
       }
       return employee;
     } catch (IllegalArgumentException e) {
@@ -45,7 +46,7 @@ public class AuthService {
 
   public Employee getCurrentEmployee(String manv) {
     try {
-      Employee employee = authRepository.findByManv(manv);
+      Employee employee = authRepository.findByManv(normalizeCode(manv));
       if (employee == null) {
         throw new UnauthorizedException("The current session is no longer valid. Please sign in again.");
       }
@@ -69,6 +70,10 @@ public class AuthService {
         return (nl > 0 ? msg.substring(0, nl) : msg).trim();
       }
     }
-    return "Employee ID or password is incorrect.";
+    return "Username or password is incorrect.";
+  }
+
+  private String normalizeCode(String value) {
+    return value == null ? null : value.trim().toUpperCase(Locale.ROOT);
   }
 }

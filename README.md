@@ -67,7 +67,8 @@ Database:
 
 The Lab 4 text contains some copy/paste inconsistencies. The implementation uses these low-risk resolutions:
 - Procedures named for `NHANVIEN` are implemented against `NHANVIEN`, even if some wording elsewhere mentions `SINHVIEN`.
-- Login remains aligned with the existing application: `MANV + MATKHAU`.
+- The required login/select contract is implemented as `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN(TENDN, MK)`.
+- After login succeeds, the application keeps using `MANV` in the session for ownership checks and screen routing.
 - Lab 4 is implemented on the shared `QLSVNhom` database from Lab 3.
 - The existing Spring Boot repository was extended directly instead of replaced.
 
@@ -86,6 +87,7 @@ Reason:
 - Private key is kept only in the current browser session and downloaded immediately as a PEM backup when a new employee is created
 - The dashboard provides explicit import, export, and clear-key controls for the current employee
 - If the matching private key is not available in the current browser session, the UI shows the encrypted state and does not invent decrypted values
+- For lab purposes, the private key is kept client-side only. In production, it should be protected with secure storage or an encrypted PEM/passphrase workflow.
 
 ## 4. Database Model Used by This Application
 
@@ -116,16 +118,16 @@ Files:
 
 Use this path if you already have the Lab 3 database and want to upgrade it to Lab 4:
 1. `database/06_lab4_client_side_crypto_upgrade.sql`
-2. `database/03_seed_data.sql`
-3. `database/04_stored_procedures_part_c_support.sql`
-4. `database/05_stored_procedures_part_d.sql`
+2. `database/04_stored_procedures_part_c_support.sql`
+3. `database/05_stored_procedures_part_d.sql`
+4. `database/03_seed_data.sql`
 
 Use this path if you want a clean rebuild from scratch:
 1. `database/01_create_database.sql`
 2. `database/02_create_tables.sql`
-3. `database/03_seed_data.sql`
-4. `database/04_stored_procedures_part_c_support.sql`
-5. `database/05_stored_procedures_part_d.sql`
+3. `database/04_stored_procedures_part_c_support.sql`
+4. `database/05_stored_procedures_part_d.sql`
+5. `database/03_seed_data.sql`
 
 ### 5.2 What the scripts do
 
@@ -139,10 +141,10 @@ Use this path if you want a clean rebuild from scratch:
 ## 6. Stored Procedures Used by the Web App
 
 Authentication and employee procedures:
-- `SP_LOGIN`
-- `SP_GET_CURRENT_EMPLOYEE`
 - `SP_INS_PUBLIC_ENCRYPT_NHANVIEN`
 - `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN`
+- `SP_SEL_NHANVIEN_BY_MANV`
+- `SP_SEL_ALL_NHANVIEN`
 
 Class procedures:
 - `SP_GET_CLASSES_BY_MANV`
@@ -195,8 +197,8 @@ You can override them with standard Spring environment variables:
 ## 8. Seed Data
 
 Seeded employee accounts:
-- `NV001 / nv001pass`
-- `NV002 / nv002pass`
+- `andrewCarter / nv001pass`
+- `bellaMorgan / nv002pass`
 
 Seeded classes:
 - `L001`, `L002` owned by `NV001`
@@ -222,10 +224,11 @@ Important note about seeded employees:
 ## 9. How Lab 4 Works in This App
 
 ### 9.1 Employee login
-- user enters `MANV` and plaintext password in the browser
+- user enters `TENDN` and plaintext password in the browser
 - browser hashes the password with SHA1
-- backend sends the hash bytes to `SP_LOGIN`
-- SQL compares stored hash bytes directly
+- backend sends only hash bytes to `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN`
+- SQL authenticates by comparing stored hash bytes directly
+- after authentication, backend loads the richer employee record through `SP_SEL_NHANVIEN_BY_MANV`
 
 ### 9.2 Employee creation
 When creating a new employee:
@@ -249,9 +252,11 @@ When loading employee information:
 
 ### 9.5 Grade entry
 - browser encrypts `DIEMTHI` using the signed-in employee public key
+- the encrypted payload contains `MASV`, `MAHP`, `MANV`, and `DIEMTHI`
 - backend sends ciphertext bytes to `SP_UPSERT_GRADE`
 - SQL stores ciphertext directly in `BANGDIEM.DIEMTHI`
 - browser decrypts after loading only if the matching private key exists in the current browser session
+- after decryption, the browser verifies that the decrypted context still belongs to the current student/course/employee row; otherwise it shows `Integrity check failed`
 
 ## 10. How to Run the SQL Scripts
 
@@ -268,18 +273,18 @@ Then open and execute the scripts in the order listed in section 5.
 Upgrade existing Lab 3 database:
 ```bash
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/06_lab4_client_side_crypto_upgrade.sql
-sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/04_stored_procedures_part_c_support.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
 ```
 
 Clean rebuild:
 ```bash
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/01_create_database.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/02_create_tables.sql
-sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/04_stored_procedures_part_c_support.sql
 sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/05_stored_procedures_part_d.sql
+sqlcmd -S 100.106.171.100,1433 -U 23127187 -P 23127187 -i database/03_seed_data.sql
 ```
 
 ## 11. How to Run the Application
@@ -332,7 +337,7 @@ Recommended settings:
 
 ### 13.1 Seeded login
 1. Open `login.html`
-2. Sign in with `NV001 / nv001pass`
+2. Sign in with `andrewCarter / nv001pass`
 3. Confirm class list loads for `L001`, `L002`
 
 ### 13.2 Employee creation
@@ -362,6 +367,7 @@ Recommended settings:
 2. Confirm `BANGDIEM.DIEMTHI` stores ciphertext, not plaintext
 3. Reload the grade page
 4. Confirm the grade decrypts only when the matching private key is available
+5. Confirm copying ciphertext across student/course rows results in `Integrity check failed`
 
 ## 14. SQL Profiler Guidance
 
@@ -385,7 +391,28 @@ Expected conclusion:
 - SQL Server stores ciphertext bytes directly in `BANGDIEM.DIEMTHI`
 - no SQL-side RSA encryption or decryption occurs in the Lab 4 grade flow
 
-## 15. Files Changed for Lab 4
+## 15. Oral Defense Notes
+
+### 15.1 Copy-ciphertext integrity attack
+- An admin who copies ciphertext still cannot learn the plaintext without the matching private key.
+- However, ciphertext copying can corrupt integrity if the encrypted payload is not bound to its row context.
+- This implementation fixes that by encrypting a JSON payload containing `MASV`, `MAHP`, `MANV`, and `DIEMTHI`.
+- After decryption, the browser verifies the context before displaying the score.
+- If ciphertext is copied to the wrong row, the browser shows `Integrity check failed`.
+
+### 15.2 Client-side vs server-side encryption
+- This lab uses client-side encryption.
+- The browser hashes passwords and encrypts salary/grades before they reach the backend.
+- The Java backend and SQL Server only see ciphertext or hash bytes.
+- SQL Profiler should therefore show binary ciphertext for `DIEMTHI`, not plaintext scores.
+
+### 15.3 Password change and RSA keys
+- RSA key pairs are generated only when creating an employee.
+- Password change must update only the stored SHA1 password hash.
+- Password change must not regenerate the RSA key pair, or old ciphertext may become undecryptable.
+- This project does not implement employee password change yet; the correct future behavior is to keep the same key pair and, if needed, re-protect the same private key with a new passphrase on the client side.
+
+## 16. Files Changed for Lab 4
 
 Key backend changes:
 - `src/main/java/com/lab3/dbsecurity/repository/AuthRepository.java`
@@ -416,22 +443,23 @@ Key SQL changes:
 - `database/05_stored_procedures_part_d.sql`
 - `database/06_lab4_client_side_crypto_upgrade.sql`
 
-## 16. Verified During Implementation
+## 17. Verified During Implementation
 
 The following were verified against the real SQL Server and the running application:
-- `SP_LOGIN` works for seeded accounts after client-side SHA1 compatibility was aligned
+- `SP_SEL_PUBLIC_ENCRYPT_NHANVIEN` authenticates seeded accounts using `TENDN + MK(hash bytes)`
 - employee creation stores client-encrypted salary and client-generated public key
-- employee login works for a newly created employee
+- employee login works through the required Lab 04 select procedure contract
 - salary decryption works on the client with the matching private key
 - class creation works for the logged-in employee
 - student creation works only for the class owner
 - cross-employee student modification is rejected by the server/procedure path
 - grade entry stores ciphertext in SQL Server
-- fetched grade ciphertext decrypts correctly on the client with the matching private key
+- fetched grade ciphertext decrypts correctly on the client with the matching private key and passes context verification
 - encrypted database fields are stored as ciphertext bytes, not plaintext values
 
-## 17. Remaining Limitations
+## 18. Remaining Limitations
 
 - Seeded employees `NV001` and `NV002` do not have private keys in your browser, so their encrypted salary and grades cannot be decrypted in the UI unless you import the matching private key from elsewhere.
-- The older Part C support procedures in `database/04_stored_procedures_part_c_support.sql` still accept plaintext student passwords because they are legacy lab procedures outside the Lab 4 web UI flow. The Lab 4 web app itself hashes student passwords in the browser before create/update requests.
+- The older Part C support procedures in `database/04_stored_procedures_part_c_support.sql` still accept plaintext passwords because they are legacy lab procedures outside the Lab 4 web UI flow. The Lab 4 web app itself hashes passwords in the browser before active requests.
 - `06_lab4_client_side_crypto_upgrade.sql` preserves existing `BANGDIEM` rows. Older Lab 3 grade ciphertext may remain undecryptable in the Lab 4 browser flow until those grades are re-entered.
+- Older Lab 4 grade rows created before context binding was added may decrypt to a legacy plaintext-only payload. The current browser will refuse to display those rows and show `Integrity check failed` until they are re-entered with the new context-bound ciphertext format.

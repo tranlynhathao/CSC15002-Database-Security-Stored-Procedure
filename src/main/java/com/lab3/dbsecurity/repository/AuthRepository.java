@@ -17,15 +17,35 @@ public class AuthRepository {
 
   @Autowired private JdbcTemplate jdbc;
 
-  public Employee login(String manv, byte[] matkhauHash) {
-    return executeEmployeeLookup(
-        "SP_LOGIN",
-        new MapSqlParameterSource().addValue("MANV", manv).addValue("MATKHAU", matkhauHash));
+  public Employee login(String tendn, byte[] matkhauHash) {
+    SimpleJdbcCall call =
+        new SimpleJdbcCall(jdbc)
+            .withProcedureName("SP_SEL_PUBLIC_ENCRYPT_NHANVIEN")
+            .withoutProcedureColumnMetaDataAccess()
+            .declareParameters(
+                new SqlParameter("TENDN", Types.NVARCHAR), new SqlParameter("MK", Types.VARBINARY))
+            .returningResultSet(
+                "emp",
+                (rs, rowNum) ->
+                    new Employee(
+                        rs.getString("MANV"),
+                        rs.getString("HOTEN"),
+                        rs.getString("EMAIL"),
+                        BinaryCodec.toBase64(rs.getBytes("LUONG")),
+                        null,
+                        null));
+
+    Map<String, Object> result =
+        call.execute(new MapSqlParameterSource().addValue("TENDN", tendn).addValue("MK", matkhauHash));
+
+    @SuppressWarnings("unchecked")
+    List<Employee> employees = (List<Employee>) result.get("emp");
+    return (employees != null && !employees.isEmpty()) ? employees.get(0) : null;
   }
 
   public Employee findByManv(String manv) {
     return executeEmployeeLookup(
-        "SP_GET_CURRENT_EMPLOYEE", new MapSqlParameterSource().addValue("MANV", manv));
+        "SP_SEL_NHANVIEN_BY_MANV", new MapSqlParameterSource().addValue("MANV", manv));
   }
 
   private Employee executeEmployeeLookup(String procedureName, MapSqlParameterSource params) {
@@ -53,11 +73,6 @@ public class AuthRepository {
   }
 
   private SqlParameter[] resolveParameters(String procedureName) {
-    if ("SP_LOGIN".equals(procedureName)) {
-      return new SqlParameter[] {
-        new SqlParameter("MANV", Types.NVARCHAR), new SqlParameter("MATKHAU", Types.VARBINARY)
-      };
-    }
     return new SqlParameter[] {new SqlParameter("MANV", Types.NVARCHAR)};
   }
 }

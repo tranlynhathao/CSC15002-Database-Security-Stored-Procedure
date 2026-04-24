@@ -5,6 +5,39 @@ let selectedGradeClassName = "";
 let courses = [];
 let isEditMode = false;
 
+function normalizeCode(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+// Bind the ciphertext to its logical row so copied ciphertext cannot be displayed on a different row.
+function buildEncryptedGradePayload(employee, payload) {
+  return JSON.stringify({
+    masv: normalizeCode(payload.masv),
+    mahp: normalizeCode(payload.mahp),
+    manv: normalizeCode(employee?.manv),
+    diemthi: String(payload.rawScore).trim(),
+  });
+}
+
+function decodeVerifiedGradePayload(employee, grade, plaintext) {
+  try {
+    const payload = JSON.parse(plaintext);
+    const matchesContext =
+      normalizeCode(payload?.masv) === normalizeCode(grade?.masv) &&
+      normalizeCode(payload?.mahp) === normalizeCode(grade?.mahp) &&
+      normalizeCode(payload?.manv) === normalizeCode(employee?.manv) &&
+      String(payload?.diemthi || "").trim() !== "";
+
+    if (!matchesContext) {
+      return { status: "integrity_failed" };
+    }
+
+    return { status: "ok", score: String(payload.diemthi).trim() };
+  } catch {
+    return { status: "integrity_failed" };
+  }
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   selectedStudentId = sessionStorage.getItem("selectedMasv") || "";
   selectedStudentName = sessionStorage.getItem("selectedHoten") || "";
@@ -103,9 +136,14 @@ async function renderGrades(grades) {
         employee?.pubkey,
         grade.diemthiEncrypted,
       );
-      const scoreCell = decrypted
-        ? `<span class="badge badge-success">${escapeHtml(decrypted)}</span>`
-        : '<span class="badge badge-encrypt">Encrypted - private key unavailable</span>';
+      let scoreCell = '<span class="badge badge-encrypt">Encrypted - private key unavailable</span>';
+      if (decrypted) {
+        const verified = decodeVerifiedGradePayload(employee, grade, decrypted);
+        scoreCell =
+          verified.status === "ok"
+            ? `<span class="badge badge-success">${escapeHtml(verified.score)}</span>`
+            : '<span class="badge badge-encrypt">Integrity check failed</span>';
+      }
 
       return `
         <tr>
@@ -152,7 +190,7 @@ function openGradeModal() {
   document.getElementById("formDiemthi").value = "";
   const employee = getCurrentEmployee();
   document.getElementById("cryptoNote").textContent =
-    `The exam score will be encrypted in this browser with the current employee public key before it is sent to SQL Server.${employee?.pubkey ? "" : ""}`;
+    "The exam score and its context (student ID, course ID, employee ID) will be encrypted in this browser before submission.";
   openModal("gradeModal");
   document.getElementById("formMahp").focus();
 }
@@ -209,7 +247,8 @@ function wireModal() {
 
       showLoading();
       try {
-        const encrypted = await CryptoLab4.encryptTextWithPublicKeyPem(employee.pubkey, payload.rawScore);
+        const plaintextPayload = buildEncryptedGradePayload(employee, payload);
+        const encrypted = await CryptoLab4.encryptTextWithPublicKeyPem(employee.pubkey, plaintextPayload);
         const method = isEditMode ? "put" : "post";
         const response = await api[method]("/api/grades", {
           masv: payload.masv,

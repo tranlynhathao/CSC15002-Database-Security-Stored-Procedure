@@ -19,12 +19,30 @@ public class EmployeeRepository {
   @Autowired private JdbcTemplate jdbc;
 
   public List<Employee> findAll() {
-    return executeLookup(null);
+    SimpleJdbcCall call =
+        new SimpleJdbcCall(jdbc)
+            .withProcedureName("SP_SEL_ALL_NHANVIEN")
+            .withoutProcedureColumnMetaDataAccess()
+            .returningResultSet("employees", (rs, rowNum) -> mapEmployee(rs));
+
+    Map<String, Object> result = call.execute(new MapSqlParameterSource());
+    @SuppressWarnings("unchecked")
+    List<Employee> employees = (List<Employee>) result.get("employees");
+    return employees != null ? employees : List.of();
   }
 
   public Employee findByManv(String manv) {
-    List<Employee> employees = executeLookup(manv);
-    return employees.isEmpty() ? null : employees.get(0);
+    SimpleJdbcCall call =
+        new SimpleJdbcCall(jdbc)
+            .withProcedureName("SP_SEL_NHANVIEN_BY_MANV")
+            .withoutProcedureColumnMetaDataAccess()
+            .declareParameters(new SqlParameter("MANV", Types.NVARCHAR))
+            .returningResultSet("employees", (rs, rowNum) -> mapEmployee(rs));
+
+    Map<String, Object> result = call.execute(new MapSqlParameterSource().addValue("MANV", manv));
+    @SuppressWarnings("unchecked")
+    List<Employee> employees = (List<Employee>) result.get("employees");
+    return (employees == null || employees.isEmpty()) ? null : employees.get(0);
   }
 
   public void insert(EmployeeCreateRequest request, byte[] luongEncrypted, byte[] mkHash) {
@@ -52,27 +70,13 @@ public class EmployeeRepository {
             .addValue("PUB", request.getPub()));
   }
 
-  private List<Employee> executeLookup(String manv) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_SEL_PUBLIC_ENCRYPT_NHANVIEN")
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(new SqlParameter("MANV", Types.NVARCHAR))
-            .returningResultSet(
-                "employees",
-                (rs, rowNum) ->
-                    new Employee(
-                        rs.getString("MANV"),
-                        rs.getString("HOTEN"),
-                        rs.getString("EMAIL"),
-                        BinaryCodec.toBase64(rs.getBytes("LUONG")),
-                        rs.getString("TENDN"),
-                        rs.getString("PUBKEY")));
-
-    Map<String, Object> result = call.execute(new MapSqlParameterSource().addValue("MANV", manv));
-
-    @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("employees");
-    return employees != null ? employees : List.of();
+  private Employee mapEmployee(java.sql.ResultSet rs) throws java.sql.SQLException {
+    return new Employee(
+        rs.getString("MANV"),
+        rs.getString("HOTEN"),
+        rs.getString("EMAIL"),
+        BinaryCodec.toBase64(rs.getBytes("LUONG")),
+        rs.getString("TENDN"),
+        rs.getString("PUBKEY"));
   }
 }
