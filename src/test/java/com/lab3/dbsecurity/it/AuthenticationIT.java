@@ -38,20 +38,38 @@ class AuthenticationIT extends AbstractSqlServerIT {
 
   @Test
   void unknownUserAndWrongPasswordTakeComparableTime() throws Exception {
+    // Coarse check of a structural property: both paths run exactly one Argon2id verification.
+    // Without it, the unknown-user path would be about 100x faster. Warm-up rounds are discarded and
+    // the order alternates so JIT compilation and caching do not favour one path.
+    // Real accounts, rotated so that none reaches the throttle limit (5): a throttled attempt returns
+    // 429 without hashing and would make the comparison meaningless.
+    Client admin = login(ADMIN_USER, ENV.adminPassword);
+    String[] existing = {createStaff(admin).username(), createStaff(admin).username(), createStaff(admin).username()};
+    int[] attempt = {0};
+    java.util.function.Supplier<String> nextExisting = () -> existing[attempt[0]++ % existing.length];
+    for (int i = 0; i < 2; i++) {
+      new Client().post("/api/auth/login", new Login(unique("warm"), "whatever-password"));
+      assertThat(new Client().post("/api/auth/login", new Login(nextExisting.get(), "whatever-password")).status()).isEqualTo(401);
+    }
     long unknown = 0;
     long wrong = 0;
-    for (int i = 0; i < 4; i++) {
-      long t0 = System.nanoTime();
-      new Client().post("/api/auth/login", new Login(unique("ghost"), "whatever-password"));
-      long t1 = System.nanoTime();
-      new Client().post("/api/auth/login", new Login(ADMIN_USER + "-timing", "whatever-password"));
-      long t2 = System.nanoTime();
-      unknown += t1 - t0;
-      wrong += t2 - t1;
+    for (int i = 0; i < 6; i++) {
+      boolean unknownFirst = i % 2 == 0;
+      for (int pass = 0; pass < 2; pass++) {
+        boolean measureUnknown = (pass == 0) == unknownFirst;
+        long t0 = System.nanoTime();
+        Response r = new Client().post("/api/auth/login", new Login(measureUnknown ? unique("ghost") : nextExisting.get(), "whatever-password"));
+        long elapsed = System.nanoTime() - t0;
+        assertThat(r.status()).isEqualTo(401); // never 429: both paths must have done the full verification
+        if (measureUnknown) {
+          unknown += elapsed;
+        } else {
+          wrong += elapsed;
+        }
+      }
     }
-    // Both paths perform one Argon2id verification; without it the unknown-user path would be ~100x faster.
     double ratio = (double) Math.max(unknown, wrong) / Math.min(unknown, wrong);
-    System.out.printf("login timing unknown=%d ms, existing-name=%d ms, ratio=%.2f%n", unknown / 4_000_000, wrong / 4_000_000, ratio);
+    System.out.printf("login timing unknown=%d ms, existing-name=%d ms, ratio=%.2f%n", unknown / 6_000_000, wrong / 6_000_000, ratio);
     assertThat(ratio).isLessThan(3.0);
   }
 
