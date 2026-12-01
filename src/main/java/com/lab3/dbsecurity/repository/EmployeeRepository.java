@@ -1,95 +1,118 @@
 package com.lab3.dbsecurity.repository;
 
-import com.lab3.dbsecurity.dto.EmployeeCreateRequest;
-import com.lab3.dbsecurity.model.Employee;
-import com.lab3.dbsecurity.util.BinaryCodec;
+import static com.lab3.dbsecurity.db.Procedures.p;
+
+import com.lab3.dbsecurity.db.Procedures;
+import com.lab3.dbsecurity.dto.Views;
 import java.sql.Types;
 import java.util.List;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.SqlParameter;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
+import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class EmployeeRepository {
 
-  @Autowired private JdbcTemplate jdbc;
+  public record SelfRow(
+      String manv, String hoten, String email, String tendn, String role,
+      byte[] salary, int salaryVersion, String salaryKid, byte[] salarySig, String salarySetBy,
+      String publicKey, int publicKeyVersion, String publicKeyKid, byte[] publicKeySig) {}
 
-  public List<Employee> findAll() {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_SEL_ALL_NHANVIEN")
-            .withoutProcedureColumnMetaDataAccess()
-            .returningResultSet("employees", (rs, rowNum) -> mapEmployee(rs));
+  public record AdminRow(
+      String manv, String hoten, String email, String tendn, String role, boolean active, int salaryVersion,
+      String publicKey, int publicKeyVersion, String publicKeyKid, byte[] publicKeySig) {}
 
-    Map<String, Object> result = call.execute(new MapSqlParameterSource());
-    @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("employees");
-    return employees != null ? employees : List.of();
+  private final Procedures procedures;
+
+  public EmployeeRepository(Procedures procedures) {
+    this.procedures = procedures;
   }
 
-  public Employee findByManv(String manv) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_SEL_NHANVIEN_BY_MANV")
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(new SqlParameter("MANV", Types.NVARCHAR))
-            .returningResultSet("employees", (rs, rowNum) -> mapEmployee(rs));
-
-    Map<String, Object> result = call.execute(new MapSqlParameterSource().addValue("MANV", manv));
-    @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("employees");
-    return (employees == null || employees.isEmpty()) ? null : employees.get(0);
+  public void bootstrapAdmin(String manv, String hoten, String email, String tendn, String argon2Hash, String requestId) {
+    procedures.execute(
+        "USP_EMP_BOOTSTRAP_ADMIN",
+        p("MANV", Types.VARCHAR, manv),
+        p("HOTEN", Types.NVARCHAR, hoten),
+        p("EMAIL", Types.VARCHAR, email),
+        p("TENDN", Types.NVARCHAR, tendn),
+        p("PASSWORD_HASH", Types.VARCHAR, argon2Hash),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
   }
 
-  public void insert(EmployeeCreateRequest request, byte[] luongEncrypted, byte[] mkHash) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_INS_PUBLIC_ENCRYPT_NHANVIEN")
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(
-                new SqlParameter("MANV", Types.NVARCHAR),
-                new SqlParameter("HOTEN", Types.NVARCHAR),
-                new SqlParameter("EMAIL", Types.NVARCHAR),
-                new SqlParameter("LUONG", Types.VARBINARY),
-                new SqlParameter("TENDN", Types.NVARCHAR),
-                new SqlParameter("MK", Types.VARBINARY),
-                new SqlParameter("PUB", Types.LONGVARCHAR));
-
-    call.execute(
-        new MapSqlParameterSource()
-            .addValue("MANV", request.getManv())
-            .addValue("HOTEN", request.getHoten())
-            .addValue("EMAIL", request.getEmail())
-            .addValue("LUONG", luongEncrypted)
-            .addValue("TENDN", request.getTendn())
-            .addValue("MK", mkHash)
-            .addValue("PUB", request.getPub()));
+  public void create(
+      String actor, String manv, String hoten, String email, String tendn, String role, String argon2Hash, String requestId) {
+    procedures.execute(
+        "USP_EMP_CREATE",
+        p("ACTOR", Types.VARCHAR, actor),
+        p("MANV", Types.VARCHAR, manv),
+        p("HOTEN", Types.NVARCHAR, hoten),
+        p("EMAIL", Types.VARCHAR, email),
+        p("TENDN", Types.NVARCHAR, tendn),
+        p("VAITRO", Types.VARCHAR, role),
+        p("PASSWORD_HASH", Types.VARCHAR, argon2Hash),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
   }
 
-  public void updatePublicKey(String manv, String publicKeyPem) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_UPDATE_NHANVIEN_PUBLIC_KEY")
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(
-                new SqlParameter("MANV", Types.NVARCHAR),
-                new SqlParameter("PUB", Types.LONGVARCHAR));
-
-    call.execute(
-        new MapSqlParameterSource().addValue("MANV", manv).addValue("PUB", publicKeyPem));
+  public Optional<SelfRow> findSelf(String actor) {
+    return procedures.queryOne(
+        "USP_EMP_GET_SELF",
+        (rs, i) ->
+            new SelfRow(
+                rs.getString("MANV"), rs.getString("HOTEN"), rs.getString("EMAIL"), rs.getString("TENDN"),
+                rs.getString("VAITRO"),
+                rs.getBytes("LUONG"), rs.getInt("LUONG_VERSION"), rs.getString("LUONG_KID"), rs.getBytes("LUONG_SIG"),
+                rs.getString("LUONG_SET_BY"),
+                rs.getString("PUBKEY"), rs.getInt("PUBKEY_VERSION"), rs.getString("PUBKEY_KID"), rs.getBytes("PUBKEY_SIG")),
+        p("ACTOR", Types.VARCHAR, actor));
   }
 
-  private Employee mapEmployee(java.sql.ResultSet rs) throws java.sql.SQLException {
-    return new Employee(
-        rs.getString("MANV"),
-        rs.getString("HOTEN"),
-        rs.getString("EMAIL"),
-        BinaryCodec.toBase64(rs.getBytes("LUONG")),
-        rs.getString("TENDN"),
-        rs.getString("PUBKEY"));
+  public Optional<AdminRow> findForAdmin(String actor, String manv) {
+    return procedures.queryOne(
+        "USP_EMP_GET_FOR_ADMIN",
+        (rs, i) ->
+            new AdminRow(
+                rs.getString("MANV"), rs.getString("HOTEN"), rs.getString("EMAIL"), rs.getString("TENDN"),
+                rs.getString("VAITRO"), rs.getBoolean("IS_ACTIVE"), rs.getInt("LUONG_VERSION"),
+                rs.getString("PUBKEY"), rs.getInt("PUBKEY_VERSION"), rs.getString("PUBKEY_KID"), rs.getBytes("PUBKEY_SIG")),
+        p("ACTOR", Types.VARCHAR, actor),
+        p("MANV", Types.VARCHAR, manv));
+  }
+
+  public List<Views.EmployeeSummary> list(String actor) {
+    return procedures.query(
+        "USP_EMP_LIST",
+        (rs, i) ->
+            new Views.EmployeeSummary(
+                rs.getString("MANV"), rs.getString("HOTEN"), rs.getString("EMAIL"), rs.getString("TENDN"),
+                rs.getString("VAITRO"), rs.getBoolean("IS_ACTIVE"), rs.getBoolean("HAS_PUBKEY"),
+                rs.getBoolean("HAS_SALARY"), rs.getBoolean("PASSWORD_MIGRATION_PENDING")),
+        p("ACTOR", Types.VARCHAR, actor));
+  }
+
+  public void setPublicKey(
+      String actor, String publicKeyPem, int expectedVersion, int newVersion, String kid, byte[] sig, String requestId) {
+    procedures.execute(
+        "USP_EMP_SET_PUBKEY",
+        p("ACTOR", Types.VARCHAR, actor),
+        p("PUBKEY", Types.VARCHAR, publicKeyPem),
+        p("EXPECTED_VERSION", Types.INTEGER, expectedVersion),
+        p("NEW_VERSION", Types.INTEGER, newVersion),
+        p("KID", Types.VARCHAR, kid),
+        p("SIG", Types.VARBINARY, sig),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
+  }
+
+  public void setSalary(
+      String actor, String manv, byte[] ciphertext, int expectedVersion, int newVersion, String kid, byte[] sig,
+      String requestId) {
+    procedures.execute(
+        "USP_EMP_SET_SALARY",
+        p("ACTOR", Types.VARCHAR, actor),
+        p("MANV", Types.VARCHAR, manv),
+        p("LUONG", Types.VARBINARY, ciphertext),
+        p("EXPECTED_VERSION", Types.INTEGER, expectedVersion),
+        p("NEW_VERSION", Types.INTEGER, newVersion),
+        p("KID", Types.VARCHAR, kid),
+        p("SIG", Types.VARBINARY, sig),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
   }
 }
