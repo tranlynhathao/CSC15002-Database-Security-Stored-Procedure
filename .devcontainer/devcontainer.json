@@ -1,0 +1,20 @@
+{
+  // GitHub Codespaces (x86-64) runs the same Docker Compose deployment as a local machine.
+  // After the codespace starts: docker compose up -d --build, then open the forwarded port 8443.
+  "name": "dbsec demo",
+  "image": "mcr.microsoft.com/devcontainers/java:1-21-bookworm@sha256:0af991049cded4b8d5a90d2614289ceec390779ad6a3e4b70957e2b4f3bb1230",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  // SQL Server needs about 2 GB of memory; 8 GB leaves room for the image build and the app.
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "forwardPorts": [8443],
+  "portsAttributes": {
+    "8443": { "label": "Grade Manager (HTTPS)", "protocol": "https", "onAutoForward": "notify" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/security/CODESPACES.md"] }
+  }
+}
