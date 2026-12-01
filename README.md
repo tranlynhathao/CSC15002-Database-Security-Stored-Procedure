@@ -33,14 +33,10 @@ Root causes, reproduction steps and limits are in [docs/security/SECURITY_REVIEW
 
 ## Architecture
 
-```
-Browser ──HTTPS──▶ Spring Security (CSRF, CSP, deny-by-default) ─▶ services (@PreAuthorize, record signing)
-   │                                                                    │ EXECUTE only, TLS validated
-   │ RSA-OAEP in the browser (non-extractable private key)              ▼
-   └──────────────────────── ciphertext ───────────────────────▶ SQL Server 2022: USP_* procedures re-check
-                                                                  role/ownership, append-only ledger audit,
-                                                                  SQL Server Audit to files
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/security/media/architecture-dark.svg">
+  <img alt="Architecture: the browser encrypts with a non-extractable private key and calls the app over HTTPS; Spring Security, then services that authorize and Ed25519-sign records with a key kept outside the database; the app login may only EXECUTE stored procedures, which re-check role and ownership and write append-only ledger tables; ledger digests are kept outside the database; a DBA editing rows directly fails signature verification on read." src="docs/security/media/architecture.svg" width="100%">
+</picture>
 
 | Property | Mechanism |
 |---|---|

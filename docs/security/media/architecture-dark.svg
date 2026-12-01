@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 48 960 552" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-dark-title architecture-dark-desc" id="architecture-dark-root">
+<title id="architecture-dark-title">Grade Manager security architecture</title>
+<desc id="architecture-dark-desc">The employee browser encrypts with a non-extractable private key and sends requests over HTTPS through Spring Security to services that authorize and Ed25519-sign records with a key kept outside the database, then to SQL Server stored procedures on an internal network that re-check roles and write append-only ledger tables; ledger digests are kept outside the database, and a DBA editing rows directly is detected.</desc>
+<defs>
+      <style>#architecture-dark-root { color: #f5f5f5; font-family: Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+      #architecture-dark-root .diagram-container { width:100%;overflow-x:auto }
+      @media print {
+#architecture-dark-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="architecture-dark-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker>
+<marker id="architecture-dark-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+<marker id="architecture-dark-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#739fdf"/></marker>
+</defs>
+<rect y="48" width="960" height="552" fill="#2d3142"/>
+<rect x="40" y="188" width="164" height="260" rx="8" fill="#f5f5f5" stroke="rgba(191,192,192,0.55)" stroke-width="1" stroke-dasharray="4,4" fill-opacity="0.025"/>
+<rect x="52" y="181" width="68" height="14" rx="2" fill="#2d3142"/>
+<text x="86.0" y="191.5" fill="#949eb2" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.12em">BROWSER</text>
+<rect x="228" y="188" width="372" height="260" rx="8" fill="#f5f5f5" stroke="rgba(191,192,192,0.55)" stroke-width="1" stroke-dasharray="4,4" fill-opacity="0.025"/>
+<rect x="240" y="181" width="168" height="14" rx="2" fill="#2d3142"/>
+<text x="324.0" y="191.5" fill="#949eb2" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.12em">APP CONTAINER · NON-ROOT</text>
+<rect x="624" y="188" width="296" height="260" rx="8" fill="#f5f5f5" stroke="rgba(191,192,192,0.55)" stroke-width="1" stroke-dasharray="4,4" fill-opacity="0.025"/>
+<rect x="636" y="181" width="212" height="14" rx="2" fill="#2d3142"/>
+<text x="742.0" y="191.5" fill="#949eb2" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.12em">SQL SERVER 2022 · INTERNAL NET</text>
+<line x1="192" y1="260" x2="243" y2="260" stroke="#739fdf" stroke-width="1.4" marker-end="url(#architecture-dark-arrow-link)"/>
+<line x1="396" y1="260" x2="431" y2="260" stroke="#bfc0c0" stroke-width="1.4" marker-end="url(#architecture-dark-arrow)"/>
+<line x1="584" y1="260" x2="647" y2="260" stroke="#bfc0c0" stroke-width="1.4" marker-end="url(#architecture-dark-arrow)"/>
+<line x1="122" y1="300" x2="122" y2="351" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#architecture-dark-arrow)"/>
+<line x1="508" y1="300" x2="508" y2="351" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#architecture-dark-arrow)"/>
+<line x1="730" y1="300" x2="730" y2="351" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#architecture-dark-arrow)"/>
+<line x1="730" y1="424" x2="730" y2="475" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#architecture-dark-arrow)"/>
+<path d="M 848,148 V 380 Q 848,388 840,388 H 813" fill="none" stroke="#f08a59" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#architecture-dark-arrow-accent)"/>
+<rect x="198.0" y="238" width="40" height="14" rx="2" fill="#2d3142"/>
+<text x="218" y="248" fill="#739fdf" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">HTTPS</text>
+<rect x="130" y="319" width="52" height="14" rx="2" fill="#2d3142"/>
+<text x="156.0" y="329" fill="#bfc0c0" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">USE KEY</text>
+<rect x="588.0" y="238" width="56" height="14" rx="2" fill="#2d3142"/>
+<text x="616" y="248" fill="#bfc0c0" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">EXECUTE</text>
+<rect x="516" y="319" width="80" height="14" rx="2" fill="#2d3142"/>
+<text x="556.0" y="329" fill="#bfc0c0" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">SIGN · CHECK</text>
+<rect x="738" y="319" width="76" height="14" rx="2" fill="#2d3142"/>
+<text x="776.0" y="329" fill="#bfc0c0" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">WRITE + AUDIT</text>
+<rect x="738" y="443" width="44" height="14" rx="2" fill="#2d3142"/>
+<text x="760.0" y="453" fill="#bfc0c0" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">DIGEST</text>
+<rect x="856" y="262" width="64" height="14" rx="2" fill="#2d3142"/>
+<text x="888.0" y="272" fill="#f08a59" font-size="9" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.06em">DIRECT DML</text>
+<text x="760" y="110" fill="#f5f5f5" font-size="15" font-style="italic" font-family="'Instrument Serif', Georgia, 'Times New Roman', serif" text-anchor="end">A row edited past the application</text>
+<text x="760" y="130" fill="#f5f5f5" font-size="15" font-style="italic" font-family="'Instrument Serif', Georgia, 'Times New Roman', serif" text-anchor="end">fails signature verification on read.</text>
+<rect x="52" y="220" width="140" height="80" rx="6" fill="#2d3142"/>
+<rect x="52" y="220" width="140" height="80" rx="6" fill="#bfc0c0" stroke="#949eb2" stroke-width="1" fill-opacity="0.12"/>
+<rect x="60" y="228" width="34" height="12" rx="2" fill="none" stroke="#949eb2" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="77.0" y="237" fill="#949eb2" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
+<text x="122.0" y="257.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Web client</text>
+<text x="122.0" y="274.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">RSA-OAEP-2048</text>
+<text x="122.0" y="288.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">encrypt · decrypt</text>
+<rect x="52" y="352" width="140" height="72" rx="6" fill="#2d3142"/>
+<rect x="52" y="352" width="140" height="72" rx="6" fill="#f5f5f5" stroke="#bfc0c0" stroke-width="1" fill-opacity="0.05"/>
+<rect x="60" y="360" width="28" height="12" rx="2" fill="none" stroke="#bfc0c0" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="74.0" y="369" fill="#bfc0c0" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">IDB</text>
+<text x="122.0" y="385.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Private key</text>
+<text x="122.0" y="402.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">non-extractable</text>
+<text x="122.0" y="416.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">CryptoKey</text>
+<rect x="244" y="220" width="152" height="80" rx="6" fill="#2d3142"/>
+<rect x="244" y="220" width="152" height="80" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+<rect x="252" y="228" width="46" height="12" rx="2" fill="none" stroke="#f5f5f5" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="275.0" y="237" fill="#f5f5f5" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">FILTER</text>
+<text x="320.0" y="257.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Spring Security</text>
+<text x="320.0" y="274.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">CSRF · CSP · HSTS</text>
+<text x="320.0" y="288.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">Argon2id · throttle</text>
+<rect x="432" y="220" width="152" height="80" rx="6" fill="#2d3142"/>
+<rect x="432" y="220" width="152" height="80" rx="6" fill="#f08a59" stroke="#f08a59" stroke-width="1" fill-opacity="0.1"/>
+<rect x="440" y="228" width="34" height="12" rx="2" fill="none" stroke="#f08a59" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="457.0" y="237" fill="#f08a59" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">CORE</text>
+<text x="508.0" y="257.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Authorize, then sign</text>
+<text x="508.0" y="274.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">@PreAuthorize</text>
+<text x="508.0" y="288.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">Ed25519 · versions</text>
+<rect x="432" y="352" width="152" height="72" rx="6" fill="#2d3142"/>
+<rect x="432" y="352" width="152" height="72" rx="6" fill="#f5f5f5" stroke="#bfc0c0" stroke-width="1" fill-opacity="0.05"/>
+<rect x="440" y="360" width="34" height="12" rx="2" fill="none" stroke="#bfc0c0" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="457.0" y="369" fill="#bfc0c0" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">FILE</text>
+<text x="508.0" y="385.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Signing key</text>
+<text x="508.0" y="402.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">+ version checkpoints</text>
+<text x="508.0" y="416.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">not in the database</text>
+<rect x="648" y="220" width="164" height="80" rx="6" fill="#2d3142"/>
+<rect x="648" y="220" width="164" height="80" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+<rect x="656" y="228" width="28" height="12" rx="2" fill="none" stroke="#f5f5f5" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="670.0" y="237" fill="#f5f5f5" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">SQL</text>
+<text x="730.0" y="257.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">USP_* procedures</text>
+<text x="730.0" y="274.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">re-check role, owner</text>
+<text x="730.0" y="288.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">app login: EXECUTE</text>
+<rect x="648" y="352" width="164" height="72" rx="6" fill="#2d3142"/>
+<rect x="648" y="352" width="164" height="72" rx="6" fill="#f5f5f5" stroke="#bfc0c0" stroke-width="1" fill-opacity="0.05"/>
+<rect x="656" y="360" width="46" height="12" rx="2" fill="none" stroke="#bfc0c0" stroke-opacity="0.5" stroke-width="0.8"/>
+<text x="679.0" y="369" fill="#bfc0c0" font-size="7.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle" letter-spacing="0.08em">LEDGER</text>
+<text x="730.0" y="385.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Ledger tables</text>
+<text x="730.0" y="402.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">AUDIT_LOG append-only</text>
+<text x="730.0" y="416.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">SQL Audit to files</text>
+<rect x="648" y="476" width="164" height="48" rx="6" fill="#2d3142"/>
+<rect x="648" y="476" width="164" height="48" rx="6" fill="#f5f5f5" stroke="rgba(245,245,245,0.35)" stroke-width="1" fill-opacity="0.03"/>
+<text x="730.0" y="497.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">Ledger digests</text>
+<text x="730.0" y="514.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">kept outside the DB</text>
+<rect x="776" y="92" width="144" height="56" rx="6" fill="#2d3142"/>
+<rect x="776" y="92" width="144" height="56" rx="6" fill="#f5f5f5" stroke="rgba(245,245,245,0.35)" stroke-width="1" fill-opacity="0.03"/>
+<text x="848.0" y="117.5" fill="#f5f5f5" font-size="13" font-weight="600" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">DBA with sa</text>
+<text x="848.0" y="134.5" fill="#bfc0c0" font-size="10" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" text-anchor="middle">bypasses the app</text>
+<line x1="40" y1="548" x2="920" y2="548" stroke="rgba(245,245,245,0.12)" stroke-width="0.8"/>
+<text x="40" y="566" fill="#bfc0c0" font-size="8.5" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="574" width="16" height="11" rx="2" fill="#f08a59" stroke="#f08a59" stroke-width="1" fill-opacity="0.1"/>
+<text x="62" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Focal control</text>
+<rect x="144" y="574" width="16" height="11" rx="2" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+<text x="166" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Service</text>
+<rect x="220" y="574" width="16" height="11" rx="2" fill="#f5f5f5" stroke="#bfc0c0" stroke-width="1" fill-opacity="0.05"/>
+<text x="242" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Store</text>
+<rect x="284" y="574" width="16" height="11" rx="2" fill="#f5f5f5" stroke="rgba(245,245,245,0.35)" stroke-width="1" fill-opacity="0.03"/>
+<text x="306" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Outside the stack</text>
+<rect x="408" y="574" width="16" height="11" rx="2" fill="#f5f5f5" stroke="rgba(191,192,192,0.55)" stroke-width="1" stroke-dasharray="4,4" fill-opacity="0.025"/>
+<text x="430" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Trust boundary</text>
+<line x1="528" y1="579.5" x2="554" y2="579.5" stroke="#739fdf" stroke-width="1.4" marker-end="url(#architecture-dark-arrow-link)"/>
+<text x="562" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">HTTPS from the browser</text>
+<line x1="700" y1="579.5" x2="726" y2="579.5" stroke="#f08a59" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#architecture-dark-arrow-accent)"/>
+<text x="734" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Tampering path</text>
+<line x1="824" y1="579.5" x2="850" y2="579.5" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#architecture-dark-arrow)"/>
+<text x="858" y="583" fill="#bfc0c0" font-size="10" font-family="Geist, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">Periodic</text>
+</svg>
