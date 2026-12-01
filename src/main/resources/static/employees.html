@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Employee Management - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 4</div>
+              <div class="app-sub">Database Security</div>
             </div>
           </div>
         </div>
@@ -25,18 +25,10 @@
           <div class="manv" id="sidebarEmail"></div>
         </div>
         <nav class="sidebar-nav">
-          <div class="nav-item" onclick="window.location = '/dashboard.html'">
-            <span class="nav-item-icon">&#9632;</span>
-            Dashboard
-          </div>
-          <div class="nav-item active">
-            <span class="nav-item-icon">&#9786;</span>
-            Employees
-          </div>
-          <div class="nav-item" onclick="window.location = '/classes.html'">
-            <span class="nav-item-icon">&#9776;</span>
-            Class Management
-          </div>
+          <div class="nav-item" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item active" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
         </nav>
         <div class="sidebar-footer">
           <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
@@ -47,19 +39,19 @@
         <header class="page-header">
           <div>
             <div class="page-title">Employee Management</div>
-            <div class="breadcrumb">Create employees with client-side hashed passwords and encrypted salaries</div>
+            <div class="breadcrumb">Administrator only. Accounts, roles and encrypted salaries</div>
           </div>
-          <button class="btn btn-primary" onclick="openAddEmployeeModal()">+ Add Employee</button>
+          <button class="btn btn-primary" data-action="openAddEmployeeModal">+ Add Employee</button>
         </header>
-
         <div class="content-area">
           <div class="page-note">
-            When you add an employee, this browser generates an RSA-2048 key pair, hashes the password with SHA-1, encrypts the salary with the generated public key, and keeps the private key only in the current browser session. A PEM backup is downloaded immediately so you can import it later when needed. If an older employee shows an invalid or truncated public key, use the repair action on your own row after the PUBKEY `VARCHAR(MAX)` migration.
+            A new employee signs in with the initial password, changes it, and generates their own encryption key on the
+            dashboard. Only then can a salary be stored: this browser encrypts it to the employee's server-verified public
+            key, so neither the administrator's browser nor the database keeps a readable copy.
           </div>
-
           <div class="card">
             <div class="card-header">
-              <div class="card-title">Employee list</div>
+              <div class="card-title">Employees</div>
             </div>
             <div class="table-wrap">
               <table>
@@ -67,20 +59,16 @@
                   <tr>
                     <th>Employee ID</th>
                     <th>Full name</th>
-                    <th>Email</th>
                     <th>Username</th>
+                    <th>Role</th>
+                    <th>Encryption key</th>
                     <th>Salary</th>
-                    <th>Public key</th>
-                    <th>Private key</th>
+                    <th>Password</th>
                     <th class="text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="employeeTableBody">
-                  <tr>
-                    <td colspan="8" class="text-center text-muted" style="padding: 32px">
-                      <span class="spinner"></span>&nbsp; Loading...
-                    </td>
-                  </tr>
+                  <tr><td colspan="8" class="text-center text-muted u-pad-32"><span class="spinner"></span>&nbsp; Loading...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -88,51 +76,71 @@
         </div>
       </div>
     </div>
-
     <div class="modal-backdrop" id="employeeModal">
       <div class="modal">
         <div class="modal-header">
-          <span class="modal-title">Add New Employee</span>
-          <button class="modal-close" onclick="closeModal('employeeModal')">&times;</button>
+          <span class="modal-title">Add employee</span>
+          <button class="modal-close" data-close-modal="employeeModal">&times;</button>
         </div>
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group">
               <label for="formEmployeeManv">Employee ID *</label>
-              <input type="text" id="formEmployeeManv" placeholder="NV003" maxlength="20" pattern="[A-Za-z0-9_-]+" />
+              <input type="text" id="formEmployeeManv" maxlength="20" pattern="[A-Za-z0-9_-]+" />
             </div>
             <div class="form-group">
               <label for="formEmployeeTendn">Username *</label>
-              <input type="text" id="formEmployeeTendn" placeholder="charlesStone" maxlength="100" />
+              <input type="text" id="formEmployeeTendn" maxlength="100" />
             </div>
           </div>
           <div class="form-group">
             <label for="formEmployeeHoten">Full name *</label>
-            <input type="text" id="formEmployeeHoten" placeholder="Charles Stone" maxlength="100" />
+            <input type="text" id="formEmployeeHoten" maxlength="100" />
           </div>
           <div class="form-row">
             <div class="form-group">
               <label for="formEmployeeEmail">Email *</label>
-              <input type="email" id="formEmployeeEmail" placeholder="charles.stone@hcmus.vn" maxlength="100" />
+              <input type="email" id="formEmployeeEmail" maxlength="100" />
             </div>
             <div class="form-group">
-              <label for="formEmployeeLuong">Salary *</label>
-              <input type="number" id="formEmployeeLuong" placeholder="18000000" min="0" step="0.01" />
+              <label for="formEmployeeRole">Role *</label>
+              <select id="formEmployeeRole">
+                <option value="STAFF">STAFF (academic staff)</option>
+                <option value="ADMIN">ADMIN (employee management)</option>
+              </select>
             </div>
           </div>
           <div class="form-group">
-            <label for="formEmployeePassword">Password *</label>
-            <input type="password" id="formEmployeePassword" placeholder="Enter password" maxlength="100" autocomplete="new-password" />
-            <div class="field-help">The password is converted to a SHA1 hash in this browser. The generated private key stays only in this browser session and is downloaded as a PEM backup after creation. For an old employee with a broken public key, use the repair action on that signed-in employee row instead of storing a private key in SQL Server.</div>
+            <label for="formEmployeePassword">Initial password * (at least 12 characters)</label>
+            <input type="password" id="formEmployeePassword" minlength="12" maxlength="128" autocomplete="new-password" />
+            <div class="field-help">Sent over HTTPS and stored only as an Argon2id hash. Give it to the employee through a separate channel.</div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="closeModal('employeeModal')">Cancel</button>
-          <button class="btn btn-primary" id="formEmployeeAction">Create Employee</button>
+          <button class="btn btn-secondary" data-close-modal="employeeModal">Cancel</button>
+          <button class="btn btn-primary" data-action="createEmployee">Create employee</button>
         </div>
       </div>
     </div>
-
+    <div class="modal-backdrop" id="salaryModal">
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">Set salary for <span id="salaryTarget"></span></span>
+          <button class="modal-close" data-close-modal="salaryModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="formSalaryAmount">Monthly salary (VND) *</label>
+            <input type="number" id="formSalaryAmount" min="0" step="1000" />
+            <div class="field-help">Encrypted in this browser to the employee's verified public key before it is sent.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-modal="salaryModal">Cancel</button>
+          <button class="btn btn-primary" data-action="saveSalary">Encrypt and save</button>
+        </div>
+      </div>
+    </div>
     <script src="/assets/js/api.js"></script>
     <script src="/assets/js/crypto.js"></script>
     <script src="/assets/js/auth.js"></script>

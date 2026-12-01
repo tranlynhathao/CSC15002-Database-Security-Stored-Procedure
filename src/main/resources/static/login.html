@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Login - Grade Management System</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <title>Sign in - Grade Manager</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="login-page">
@@ -12,152 +12,48 @@
         <div class="login-brand">
           <div class="login-brand-icon">GM</div>
           <h1>Grade<br />Manager</h1>
-          <p>Client-side crypto workflow for CSC15002 · Lab 4 · Database Security</p>
-
+          <p>Academic records with end-to-end encrypted grades and salaries · Database Security</p>
           <div class="login-brand-tags">
-            <span class="login-brand-tag">SHA-1 in Browser</span>
+            <span class="login-brand-tag">Argon2id</span>
             <span class="login-brand-tag">RSA-OAEP 2048</span>
-            <span class="login-brand-tag">SQL Server</span>
-            <span class="login-brand-tag">Stored Procedures</span>
+            <span class="login-brand-tag">Ed25519 record signatures</span>
+            <span class="login-brand-tag">SQL Server least privilege</span>
           </div>
-
           <div class="login-brand-divider"></div>
-
           <div class="login-feature-list">
-            <div class="login-feature-item">Employee login with TENDN + client-side SHA1 hash</div>
-            <div class="login-feature-item">Salary encrypted in the browser before insertion</div>
-            <div class="login-feature-item">Grades encrypted in the browser before insertion</div>
-            <div class="login-feature-item">Private keys stay only in the current browser session</div>
+            <div class="login-feature-item">Passwords are verified on the server and stored as Argon2id hashes</div>
+            <div class="login-feature-item">Grades and salaries are encrypted in the browser before they are sent</div>
+            <div class="login-feature-item">Every stored grade is signed after the ownership check and verified on read</div>
+            <div class="login-feature-item">Private keys stay in this browser as non-extractable keys</div>
           </div>
         </div>
       </div>
-
       <div class="login-right">
         <div class="login-form-wrap">
           <div class="login-form-header">
             <h2>Sign in</h2>
             <p>Enter your username and password to continue</p>
           </div>
-
-          <div class="page-note" style="margin-bottom: 20px">
-            Lab 4 hashes the password with <code>SHA-1</code> in this browser, then authenticates through
-            <code>SP_SEL_PUBLIC_ENCRYPT_NHANVIEN(TENDN, MK)</code>.
-          </div>
-
-          <div id="loginError" class="alert alert-error" style="display: none"></div>
-
-          <form id="loginForm" autocomplete="off">
+          <div id="loginError" class="alert alert-error mb-20" role="alert" hidden></div>
+          <form id="loginForm" autocomplete="on">
             <div class="form-group">
-              <label for="tendn">Username (TENDN)</label>
-              <input type="text" id="tendn" name="tendn" placeholder="Example: andrewCarter" autocomplete="username" required />
-              <div class="field-help">Use a seeded username such as andrewCarter.</div>
+              <label for="tendn">Username</label>
+              <input type="text" id="tendn" name="tendn" autocomplete="username" maxlength="100" required />
             </div>
-
-            <div class="form-group" style="margin-bottom: 24px">
-              <label for="matkhau">Password</label>
-              <input type="password" id="matkhau" name="matkhau" placeholder="Enter password" autocomplete="current-password" required />
-              <div class="field-help">The plaintext password is converted to a SHA1 hex digest in this browser before login.</div>
+            <div class="form-group mb-24">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password" autocomplete="current-password" maxlength="128" required />
             </div>
-
             <button type="submit" class="btn btn-primary btn-block btn-lg" id="loginBtn">Sign in</button>
           </form>
-
-          <div class="sample-accounts">
-            <div class="sample-accounts-title">Sample accounts</div>
-
-            <div class="sample-account-row">
-              <div>
-                <div style="font-weight: 600; font-size: 13px">Andrew Carter</div>
-                <div class="sample-account-meta">Manages L001, L002</div>
-              </div>
-              <div class="sample-account-creds">
-                <span class="sample-cred">andrewCarter</span>
-                <span class="sample-cred">nv001pass</span>
-              </div>
-            </div>
-
-            <div class="sample-account-row">
-              <div>
-                <div style="font-weight: 600; font-size: 13px">Bella Morgan</div>
-                <div class="sample-account-meta">Manages L003, L004</div>
-              </div>
-              <div class="sample-account-creds">
-                <span class="sample-cred">bellaMorgan</span>
-                <span class="sample-cred">nv002pass</span>
-              </div>
-            </div>
-          </div>
-
           <div class="login-form-footer">
-            CSC15002 · Database Security · Lab 4<br />
-            Client-side SHA-1 &middot; Client-side RSA &middot; Spring Boot + SQL Server
+            Database Security · hardened build<br />
+            Spring Boot · SQL Server · Web Crypto
           </div>
         </div>
       </div>
     </div>
-
     <script src="/assets/js/api.js"></script>
-    <script src="/assets/js/crypto.js"></script>
-    <script>
-      document.addEventListener("DOMContentLoaded", async () => {
-        try {
-          const response = await api.get("/api/auth/me");
-          if (response && response.success) {
-            window.location.href = "/dashboard.html";
-            return;
-          }
-        } catch {
-        }
-
-        const form = document.getElementById("loginForm");
-        const errorBox = document.getElementById("loginError");
-        const loginButton = document.getElementById("loginBtn");
-
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          errorBox.style.display = "none";
-          clearFieldErrors(form);
-
-          const tendnInput = document.getElementById("tendn");
-          const matkhauInput = document.getElementById("matkhau");
-          const tendn = tendnInput.value.trim();
-          const matkhau = matkhauInput.value;
-
-          let hasError = false;
-          if (!tendn) {
-            setFieldError(tendnInput, "Username is required.");
-            hasError = true;
-          }
-          if (!matkhau) {
-            setFieldError(matkhauInput, "Password is required.");
-            hasError = true;
-          }
-          if (hasError) {
-            (form.querySelector(".input-invalid") || tendnInput).focus();
-            return;
-          }
-
-          loginButton.disabled = true;
-          loginButton.innerHTML = '<span class="spinner"></span> Signing in...';
-
-          try {
-            const matkhauHash = await CryptoLab4.sha1Hex(matkhau);
-            const response = await api.post("/api/auth/login", { tendn, matkhauHash });
-            if (response && response.success) {
-              window.location.href = "/dashboard.html";
-            } else {
-              errorBox.textContent = response?.message || "Sign in failed. Please try again.";
-              errorBox.style.display = "block";
-            }
-          } catch (error) {
-            errorBox.textContent = error?.message || "Unable to connect to the server. Please try again.";
-            errorBox.style.display = "block";
-          } finally {
-            loginButton.disabled = false;
-            loginButton.textContent = "Sign in";
-          }
-        });
-      });
-    </script>
+    <script src="/assets/js/login.js"></script>
   </body>
 </html>

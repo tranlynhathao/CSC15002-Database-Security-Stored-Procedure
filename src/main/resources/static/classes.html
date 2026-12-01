@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Class Management - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 4</div>
+              <div class="app-sub">Database Security</div>
             </div>
           </div>
         </div>
@@ -25,18 +25,10 @@
           <div class="manv" id="sidebarEmail"></div>
         </div>
         <nav class="sidebar-nav">
-          <div class="nav-item" onclick="window.location = '/dashboard.html'">
-            <span class="nav-item-icon">&#9632;</span>
-            Dashboard
-          </div>
-          <div class="nav-item" onclick="window.location = '/employees.html'">
-            <span class="nav-item-icon">&#9786;</span>
-            Employees
-          </div>
-          <div class="nav-item active" onclick="window.location = '/classes.html'">
-            <span class="nav-item-icon">&#9776;</span>
-            Class Management
-          </div>
+          <div class="nav-item" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item active" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
         </nav>
         <div class="sidebar-footer">
           <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
@@ -49,7 +41,7 @@
             <div class="page-title">Class Management</div>
             <div class="breadcrumb" id="breadcrumb">List of classes assigned to the current employee</div>
           </div>
-          <button class="btn btn-primary" onclick="openAddModal()">+ Add Class</button>
+          <button class="btn btn-primary" data-action="openAddModal">+ Add Class</button>
         </header>
 
         <div class="content-area">
@@ -94,7 +86,7 @@
                 </thead>
                 <tbody id="classTableBody">
                   <tr>
-                    <td colspan="4" class="text-center text-muted" style="padding: 32px">
+                    <td colspan="4" class="text-center text-muted u-pad-32">
                       <span class="spinner"></span>&nbsp; Loading...
                     </td>
                   </tr>
@@ -110,7 +102,7 @@
       <div class="modal">
         <div class="modal-header">
           <span class="modal-title" id="modalClassTitle">Add New Class</span>
-          <button class="modal-close" onclick="closeModal('classModal')">&times;</button>
+          <button class="modal-close" data-close-modal="classModal">&times;</button>
         </div>
         <div class="modal-body">
           <div class="form-group">
@@ -122,10 +114,10 @@
             <label for="formTenlop">Class name *</label>
             <input type="text" id="formTenlop" placeholder="Example: IT Cohort 23" maxlength="100" />
           </div>
-          <p class="text-muted" style="font-size: 12px">* The class will be assigned to you as the managing employee.</p>
+          <p class="text-muted u-text-12">* The class will be assigned to you as the managing employee.</p>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="closeModal('classModal')">Cancel</button>
+          <button class="btn btn-secondary" data-close-modal="classModal">Cancel</button>
           <button class="btn btn-primary" id="formClassAction" data-mode="add">Save</button>
         </div>
       </div>

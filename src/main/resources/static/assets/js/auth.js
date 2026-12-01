@@ -7,7 +7,6 @@ async function requireAuth() {
       window.location.href = "/login.html";
       return null;
     }
-
     currentEmployee = response.data;
     renderUserInfo(currentEmployee);
     return currentEmployee;
@@ -27,26 +26,25 @@ function renderUserInfo(employee) {
   const emailElement = document.getElementById("sidebarEmail");
 
   if (nameElement) nameElement.textContent = employee.hoten || employee.manv;
-  if (manvElement) manvElement.textContent = `MANV: ${employee.manv}`;
+  if (manvElement) manvElement.textContent = `MANV: ${employee.manv} · ${employee.role}`;
   if (emailElement) emailElement.textContent = employee.email || "";
+
+  // Presentation only: the server enforces these permissions on every request.
+  document.querySelectorAll("[data-requires-role]").forEach((element) => {
+    element.hidden = element.dataset.requiresRole !== employee.role;
+  });
 }
 
 async function logout() {
   try {
-    if (window.CryptoLab4?.clearAllPrivateKeys) {
-      window.CryptoLab4.clearAllPrivateKeys();
-    }
+    await window.DbsecCrypto?.forgetAll?.();
     await api.post("/api/auth/logout");
   } finally {
     window.location.href = "/login.html";
   }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll('[data-action="logout"]').forEach((button) => {
-    button.addEventListener("click", logout);
-  });
-});
+registerActions({ logout });
 
 window.requireAuth = requireAuth;
 window.getCurrentEmployee = getCurrentEmployee;

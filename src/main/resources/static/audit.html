@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Audit Log - Grade Manager</title>
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">GM</div>
+            <div class="sidebar-logo-text">
+              <div class="app-name">Grade Manager</div>
+              <div class="app-sub">Database Security</div>
+            </div>
+          </div>
+        </div>
+        <div class="user-info">
+          <div class="label">Signed-in employee</div>
+          <div class="name" id="sidebarName">...</div>
+          <div class="manv" id="sidebarManv"></div>
+          <div class="manv" id="sidebarEmail"></div>
+        </div>
+        <nav class="sidebar-nav">
+          <div class="nav-item" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item active" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
+        </nav>
+        <div class="sidebar-footer">
+          <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="page-header">
+          <div>
+            <div class="page-title">Audit Log</div>
+            <div class="breadcrumb">Administrator only. Latest 100 events from the append-only ledger table AUDIT_LOG</div>
+          </div>
+          <button class="btn btn-secondary" data-action="reloadAudit">Reload</button>
+        </header>
+        <div class="content-area">
+          <div class="page-note">
+            Data changes are recorded by the stored procedure that performs them; sign-in and integrity events are recorded by
+            the application. The table is a SQL Server ledger table with APPEND_ONLY = ON: rows cannot be updated or deleted,
+            and changes to the underlying pages are detectable with ledger verification against digests stored elsewhere.
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>#</th><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Detail</th><th>Request</th></tr>
+                </thead>
+                <tbody id="auditTableBody">
+                  <tr><td colspan="8" class="text-center text-muted u-pad-32"><span class="spinner"></span>&nbsp; Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/assets/js/api.js"></script>
+    <script src="/assets/js/auth.js"></script>
+    <script src="/assets/js/audit.js"></script>
+  </body>
+</html>

@@ -48,16 +48,15 @@ function renderClasses(classes) {
           <td>${escapeHtml(item.tenlop)}</td>
           <td><span class="badge badge-success">${item.soSinhVien || 0} students</span></td>
           <td class="actions">
-            <button class="btn btn-sm btn-primary"
-                    onclick="goStudents('${encodeURIComponent(item.malop)}', '${encodeURIComponent(item.tenlop)}')">
+            <button class="btn btn-sm btn-primary" data-action="goStudents"
+                    data-malop="${escapeHtml(item.malop)}" data-tenlop="${escapeHtml(item.tenlop)}">
               Students
             </button>
-            <button class="btn btn-sm btn-secondary"
-                    onclick="editClass('${encodeURIComponent(item.malop)}', '${encodeURIComponent(item.tenlop)}')">
+            <button class="btn btn-sm btn-secondary" data-action="editClass"
+                    data-malop="${escapeHtml(item.malop)}" data-tenlop="${escapeHtml(item.tenlop)}">
               Edit
             </button>
-            <button class="btn btn-sm btn-danger"
-                    onclick="deleteClass('${encodeURIComponent(item.malop)}')">
+            <button class="btn btn-sm btn-danger" data-action="deleteClass" data-malop="${escapeHtml(item.malop)}">
               Delete
             </button>
           </td>
@@ -188,7 +187,10 @@ function wireModal() {
   });
 }
 
-window.openAddModal = openAddModal;
-window.editClass = editClass;
-window.deleteClass = deleteClass;
-window.goStudents = goStudents;
+// Values come from data-* attributes (HTML-escaped), never from inline JavaScript strings.
+registerActions({
+  openAddModal,
+  goStudents: (d) => goStudents(encodeURIComponent(d.malop), encodeURIComponent(d.tenlop)),
+  editClass: (d) => editClass(encodeURIComponent(d.malop), encodeURIComponent(d.tenlop)),
+  deleteClass: (d) => deleteClass(encodeURIComponent(d.malop)),
+});
