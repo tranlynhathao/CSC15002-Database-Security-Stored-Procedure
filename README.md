@@ -90,6 +90,12 @@ scripts/ledger-digest.sh generate && scripts/ledger-digest.sh verify   # ledger 
 
 SQL Server is not published on any port. See [DEPLOYMENT_SECURITY.md](docs/security/DEPLOYMENT_SECURITY.md).
 
+### Run in GitHub Codespaces
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/tranlynhathao/CSC15002-Database-Security-Stored-Procedure?ref=security-hardening)
+
+The same deployment runs in a codespace on x86-64 under the viewer's own GitHub account; nothing is hosted publicly. Steps and security notes: [CODESPACES.md](docs/security/CODESPACES.md).
+
 ## Tests
 
 ```bash
