@@ -14,6 +14,10 @@ IF DB_ID(N'QLSVNhom') IS NULL
     CREATE DATABASE QLSVNhom;
 GO
 
+-- Required by sys.sp_verify_database_ledger (ledger digest verification, see scripts/ledger-digest.sh).
+ALTER DATABASE QLSVNhom SET ALLOW_SNAPSHOT_ISOLATION ON;
+GO
+
 IF SUSER_ID(N'dbsec_migrator') IS NULL
     CREATE LOGIN dbsec_migrator WITH PASSWORD = N'$(MIGRATOR_PASSWORD)',
         DEFAULT_DATABASE = QLSVNhom, CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;
