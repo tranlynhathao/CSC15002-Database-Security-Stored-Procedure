@@ -39,8 +39,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+// csrf() replaces the CSRF repository on the shared filter; discard the context afterwards so other
+// test classes reusing a cached context see the real repository (failed on CI when run first).
 @WebMvcTest
 @Import(SecurityConfig.class)
+@org.springframework.test.annotation.DirtiesContext
 class WebSecurityTest {
 
   @Autowired MockMvc mvc;

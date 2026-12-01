@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @WebMvcTest
 @Import(SecurityConfig.class)
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.BEFORE_CLASS)
 class CsrfCookieTest {
 
   @Autowired MockMvc mvc;
