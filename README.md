@@ -1,13 +1,13 @@
 # Database Security — security review and hardening of an academic records application
 
-[![ci](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml/badge.svg?branch=security-hardening)](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml?query=branch%3Asecurity-hardening)
+[![ci](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml?query=branch%3Amain)
 
 A Spring Boot and SQL Server application for employee, class, student and exam-grade records. Grades and salaries are encrypted in the browser so that the database administrator cannot read them.
 
 | | |
 |---|---|
-| **Original application** | Team coursework for CSC15002 Database Security, University of Science (VNU-HCM), March–April 2026. Preserved unchanged at commit `9016f28` and on `main`. |
-| **This branch** | `security-hardening`: an independent security review of that coursework and its remediation, December 2026. |
+| **Original application** | Team coursework for CSC15002 Database Security, University of Science (VNU-HCM), March–April 2026. Preserved unchanged at tag [`coursework-baseline`](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/tree/coursework-baseline) (commit `9016f28`). |
+| **Security review** | An independent security review of that coursework and its remediation, December 2026. Developed on `security-hardening` and merged into `main`; released as [v1.0.0](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/releases/tag/v1.0.0). |
 
 The review confirmed eleven weaknesses in the original build. Eight were reproduced at runtime; three were confirmed from source, history and dependency scans. It then rebuilt authentication, authorization, database access, record integrity, browser security, deployment and CI. Every fix comes with automated tests, including integration tests against a real SQL Server 2022.
 
@@ -126,4 +126,8 @@ Actions are pinned to commit SHAs and run with read-only permissions. See [CI_SE
 
 ## Original coursework
 
-The Lab 4 design (browser-side SHA-1 and RSA, `SP_*` procedures) is documented by the scripts in `database/coursework-baseline/` and in the history of `main`. Its known weaknesses are the findings above.
+The Lab 4 design (browser-side SHA-1 and RSA, `SP_*` procedures) is documented by the scripts in `database/coursework-baseline/` and at tag `coursework-baseline`. Its known weaknesses are the findings above.
+
+## License
+
+[MIT](LICENSE). Security issues: see [SECURITY.md](SECURITY.md).
