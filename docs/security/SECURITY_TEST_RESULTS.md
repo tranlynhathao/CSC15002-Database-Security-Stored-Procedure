@@ -13,7 +13,7 @@ Recorded on 2026-12-01 on branch `security-hardening`. The final local run cover
 | Spring Boot | 4.1.3 (Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27) |
 | Testcontainers | 2.0.5 |
 
-> **Local versus CI.** Microsoft supports SQL Server Linux containers on x86-64 hosts only. Every SQL Server result below was produced under emulation on arm64. They are useful evidence, not a supported run. The supported run is the `build-and-test` job on GitHub's x86-64 runners, which has **not run yet** because pushing the branch was left to the repository owner.
+> **Local versus CI.** Microsoft supports SQL Server Linux containers on x86-64 hosts only. The local SQL Server results below were produced under emulation on arm64. The supported run is GitHub Actions run [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) on commit `fbcd7d6` (ubuntu-24.04, x64): **56/56 unit and web tests and 52/52 SQL Server integration tests, 0 skipped**, with SQL Server 2022 CU20 running natively. See [CI_SECURITY.md](CI_SECURITY.md#actual-ci-runs).
 
 ## Baseline (coursework build, commit `9016f28`)
 
@@ -129,4 +129,4 @@ These were found by the tests or by reviewing the tests. They are recorded here 
 ## Screenshots
 
 `docs/security/media/01`–`06` (1440 × 900 px viewport captures, synthetic data): login, verified key, verified grades, DBA-modified grade rejected, F10 payload rendered as text, administrator audit log.
-
+11. **The CSRF cookie test depended on test order.** It passed locally and failed on the first CI run, where `WebSecurityTest` ran first and its `csrf()` post-processor changed the shared cached context. The failure was reproduced locally by forcing that order; the contexts are now isolated, and the suite passes in alphabetical, reverse and random order and on CI.
