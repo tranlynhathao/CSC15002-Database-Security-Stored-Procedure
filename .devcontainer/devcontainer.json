@@ -8,7 +8,9 @@
   "features": {
     "ghcr.io/devcontainers/features/java:1": { "version": "21" },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
-    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    // Lets "gh codespace ssh" reach the container (the Debian base has no SSH server).
+    "ghcr.io/devcontainers/features/sshd:1": {}
   },
   // SQL Server needs about 2 GB of memory; 8 GB leaves room for the image build and the app.
   "hostRequirements": { "cpus": 2, "memory": "8gb" },
