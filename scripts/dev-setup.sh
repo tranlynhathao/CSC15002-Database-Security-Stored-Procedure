@@ -55,7 +55,10 @@ openssl pkey -in "$SECRETS/integrity/$KID.key.pem" -pubout -out "$SECRETS/integr
 
 # Containers run as non-root users that do not own these host files, so files are readable
 # inside the 0700 directories; on a shared host keep deploy/ on a private volume.
-chmod 700 deploy "$SECRETS" "$CERTS" "$SECRETS/integrity"
+chmod 700 deploy "$SECRETS" "$CERTS"
+# The signing-key directory is bind-mounted into the app container (UID 65532), which must be able
+# to list it. Host access stays restricted by the 0700 parents deploy/ and deploy/secrets/.
+chmod 755 "$SECRETS/integrity"
 find "$SECRETS" "$CERTS" -type f -exec chmod 644 {} +
 chmod 600 "$CERTS/ca.key"
 
