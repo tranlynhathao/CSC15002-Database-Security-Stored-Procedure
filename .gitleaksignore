@@ -1,0 +1,23 @@
+# Historical findings only (commits 9016f28 and earlier, all reachable from public refs).
+# They are the coursework SQL Server credential documented as F8 in docs/security/SECURITY_REVIEW.md.
+# The credential is treated as compromised until its owner revokes it; history is not rewritten
+# without collaborator agreement. New occurrences are NOT covered: fingerprints are commit-specific.
+31773761b54760b547569da6d61a319029515739:README.md:sqlcmd-inline-password:310
+31773761b54760b547569da6d61a319029515739:README.md:sqlcmd-inline-password:311
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:270
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:271
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:272
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:273
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:278
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:279
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:280
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:281
+83df2bc65cbc8d52d9f1fac40fbf7bc114158153:README.md:sqlcmd-inline-password:282
+9016f286b81703ea4cac133adf1eeec3ce0ae35c:README.md:sqlcmd-inline-password:327
+9016f286b81703ea4cac133adf1eeec3ce0ae35c:README.md:sqlcmd-inline-password:328
+9016f286b81703ea4cac133adf1eeec3ce0ae35c:README.md:sqlcmd-inline-password:329
+bc8da372fe85a5eb3bc85e7aeea85707ee4e1486:README.md:sqlcmd-inline-password:278
+bc8da372fe85a5eb3bc85e7aeea85707ee4e1486:README.md:sqlcmd-inline-password:287
+c149f884ce98376fe30327c884473078a7faa800:README.md:spring-datasource-password-default:254
+c149f884ce98376fe30327c884473078a7faa800:README.md:spring-datasource-password-default:437
+c149f884ce98376fe30327c884473078a7faa800:src/main/resources/application-example.properties:spring-datasource-password-default:9
