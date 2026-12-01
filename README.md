@@ -200,7 +200,7 @@ Lab 4 rules enforced by these procedures:
 ## 7. Real Environment Configuration
 
 Default datasource settings in this repository:
-- Host: `<redacted>`
+- Host: `<sql-server-host>`
 - Port: `1433`
 - Database: `QLSVNhom`
 - Username: `<redacted>`
@@ -210,7 +210,7 @@ Default datasource settings in this repository:
 
 Default JDBC URL:
 ```properties
-jdbc:sqlserver://<redacted>:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=true
+jdbc:sqlserver://<sql-server-host>:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=true
 ```
 
 Files:
@@ -291,7 +291,7 @@ When loading employee information:
 
 ### 10.1 Using SQL Server Management Studio
 Connect with:
-- Server: `<redacted>,1433`
+- Server: `<sql-server-host>,1433`
 - Authentication: SQL Server Authentication
 - Username: `<redacted>`
 - Password: `<redacted>`
@@ -301,32 +301,32 @@ Then open and execute the scripts in the order listed in section 5.
 ### 10.2 Using `sqlcmd`
 Upgrade existing Lab 3 database:
 ```bash
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/06_lab4_client_side_crypto_upgrade.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/04_stored_procedures_part_c_support.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/05_stored_procedures_part_d.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/03_seed_data.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/06_lab4_client_side_crypto_upgrade.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/04_stored_procedures_part_c_support.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/05_stored_procedures_part_d.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/03_seed_data.sql
 ```
 
 Clean rebuild:
 ```bash
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/01_create_database.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/02_create_tables.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/04_stored_procedures_part_c_support.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/05_stored_procedures_part_d.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/03_seed_data.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/01_create_database.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/02_create_tables.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/04_stored_procedures_part_c_support.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/05_stored_procedures_part_d.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/03_seed_data.sql
 ```
 
 Existing database fix for stale grade procedure signature:
 ```bash
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/08_fix_lab4_grade_procedures_no_mk.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/05_stored_procedures_part_d.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/08_fix_lab4_grade_procedures_no_mk.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/05_stored_procedures_part_d.sql
 ```
 
 Existing database fix for invalid/truncated employee public keys:
 ```bash
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/07_fix_nhanvien_pubkey_varchar_max.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/09_lab4_public_key_repair_flow.sql
-sqlcmd -S <redacted>,1433 -U <redacted> -P <redacted> -i database/05_stored_procedures_part_d.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/07_fix_nhanvien_pubkey_varchar_max.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/09_lab4_public_key_repair_flow.sql
+sqlcmd -S <sql-server-host>,1433 -U <user> -P "$SQLCMDPASSWORD" -i database/05_stored_procedures_part_d.sql
 ```
 
 Manual PUBKEY diagnostic check for old data:
