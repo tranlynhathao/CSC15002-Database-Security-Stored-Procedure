@@ -55,20 +55,33 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo \
             zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git /repo --config /repo/.gitleaks.toml --redact --no-banner --log-opts="--all"
-      - name: Self-test - the rules must detect the seeded synthetic secrets
+      # The report is written to a mounted directory: inside the container, --report-path /dev/stdout
+      # produced an empty file, which would have made the rule check below meaningless.
+      - name: Self-test - rules must fire on the positive fixture and stay silent on the negative one
         run: |
-          fixture="$RUNNER_TEMP/gitleaks-fixture"
-          cp -r src/test/resources/gitleaks-fixtures "$fixture"
-          set +e
-          docker run --rm -v "$fixture:/scan:ro" -v "$PWD/.gitleaks.toml:/cfg/.gitleaks.toml:ro" \
-            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            dir /scan --config /cfg/.gitleaks.toml --redact --no-banner --report-format json --report-path /dev/stdout > "$RUNNER_TEMP/fixture.json"
-          status=$?
-          set -e
-          rules=$(jq -r '[.[].RuleID] | unique | sort | join(",")' "$RUNNER_TEMP/fixture.json")
-          echo "exit=$status rules=$rules"
-          test "$status" -eq 1
-          test "$rules" = "jdbc-sqlserver-password,mssql-sa-password-env,spring-datasource-password-default,sqlcmd-inline-password"
+          image=zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          out="$RUNNER_TEMP/gitleaks-selftest"
+          mkdir -p "$out"
+          cp -r src/test/resources/gitleaks-fixtures "$out/positive"
+          cp -r src/test/resources/gitleaks-fixtures-negative "$out/negative"
+          scan() { # $1 fixture name; prints the exit status
+            set +e
+            docker run --rm -v "$out:/work" -v "$PWD/.gitleaks.toml:/cfg/.gitleaks.toml:ro" "$image" \
+              dir "/work/$1" --config /cfg/.gitleaks.toml --redact --no-banner \
+              --report-format json --report-path "/work/$1.json" >/dev/null 2>&1
+            echo $?
+            set -e
+          }
+          pos_status=$(scan positive)
+          pos_rules=$(jq -r '[.[].RuleID] | unique | sort | join(",")' "$out/positive.json")
+          neg_status=$(scan negative)
+          neg_count=$(jq 'length' "$out/negative.json")
+          echo "positive: exit=$pos_status rules=$pos_rules"
+          echo "negative: exit=$neg_status findings=$neg_count"
+          test "$pos_status" -eq 1
+          test "$pos_rules" = "jdbc-sqlserver-password,mssql-sa-password-env,spring-datasource-password-default,sqlcmd-inline-password"
+          test "$neg_status" -eq 0
+          test "$neg_count" -eq 0
 
   codeql:
     name: SAST (CodeQL, security-extended)
