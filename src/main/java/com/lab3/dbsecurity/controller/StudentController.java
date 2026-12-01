@@ -2,52 +2,49 @@ package com.lab3.dbsecurity.controller;
 
 import com.lab3.dbsecurity.dto.StudentDto;
 import com.lab3.dbsecurity.model.ApiResponse;
-import com.lab3.dbsecurity.security.SessionUtils;
+import com.lab3.dbsecurity.security.CurrentUser;
 import com.lab3.dbsecurity.service.StudentService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/classes/{malop}/students")
 public class StudentController {
 
-  @Autowired private StudentService studentService;
+  private final StudentService studentService;
+
+  public StudentController(StudentService studentService) {
+    this.studentService = studentService;
+  }
 
   @GetMapping
-  public ResponseEntity<ApiResponse<List<StudentDto>>> list(
-      @PathVariable String malop, HttpServletRequest req) {
-    String manv = SessionUtils.requireEmployee(req).getManv();
-    return ResponseEntity.ok(ApiResponse.success(studentService.getStudentsByClass(malop, manv)));
+  public ApiResponse<List<StudentDto>> list(@PathVariable String malop) {
+    return ApiResponse.success(studentService.list(CurrentUser.require(), malop));
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<Void>> create(
-      @PathVariable String malop, @Valid @RequestBody StudentDto dto, HttpServletRequest req) {
-    dto.setMalop(malop);
-    studentService.addStudent(dto, SessionUtils.requireEmployee(req).getManv());
-    return ResponseEntity.ok(ApiResponse.ok("Student created successfully."));
+  public ApiResponse<Void> create(@PathVariable String malop, @Valid @RequestBody StudentDto dto) {
+    studentService.create(CurrentUser.require(), malop, dto);
+    return ApiResponse.ok("Student created successfully.");
   }
 
   @PutMapping("/{masv}")
-  public ResponseEntity<ApiResponse<Void>> update(
-      @PathVariable String malop,
-      @PathVariable String masv,
-      @Valid @RequestBody StudentDto dto,
-      HttpServletRequest req) {
-    dto.setMasv(masv);
-    dto.setMalop(malop);
-    studentService.updateStudent(dto, SessionUtils.requireEmployee(req).getManv());
-    return ResponseEntity.ok(ApiResponse.ok("Student updated successfully."));
+  public ApiResponse<Void> update(@PathVariable String malop, @PathVariable String masv, @Valid @RequestBody StudentDto dto) {
+    studentService.update(CurrentUser.require(), malop, masv, dto);
+    return ApiResponse.ok("Student updated successfully.");
   }
 
   @DeleteMapping("/{masv}")
-  public ResponseEntity<ApiResponse<Void>> delete(
-      @PathVariable String malop, @PathVariable String masv, HttpServletRequest req) {
-    studentService.deleteStudent(malop, masv, SessionUtils.requireEmployee(req).getManv());
-    return ResponseEntity.ok(ApiResponse.ok("Student deleted successfully."));
+  public ApiResponse<Void> delete(@PathVariable String malop, @PathVariable String masv) {
+    studentService.delete(CurrentUser.require(), malop, masv);
+    return ApiResponse.ok("Student deleted successfully.");
   }
 }

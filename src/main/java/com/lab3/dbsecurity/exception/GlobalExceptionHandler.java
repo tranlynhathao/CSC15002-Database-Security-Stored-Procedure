@@ -1,122 +1,132 @@
 package com.lab3.dbsecurity.exception;
 
+import com.lab3.dbsecurity.config.RequestIdFilter;
 import com.lab3.dbsecurity.model.ApiResponse;
 import java.sql.SQLException;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import jakarta.validation.ConstraintViolationException;
 
+/**
+ * Maps failures to client responses without exposing internals.
+ *
+ * <p>Stored procedures raise errors 50400/50403/50404/50409 with messages written for end users;
+ * those are mapped by error number. Any other SQL error (constraint names, object names, login or
+ * permission details) is logged with the request id and replaced by a generic message.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-  @ExceptionHandler(BusinessException.class)
-  public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
-    return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-  }
+  static final Map<Integer, HttpStatus> APPLICATION_SQL_ERRORS =
+      Map.of(
+          50400, HttpStatus.BAD_REQUEST,
+          50403, HttpStatus.FORBIDDEN,
+          50404, HttpStatus.NOT_FOUND,
+          50409, HttpStatus.CONFLICT);
 
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValid(
-      MethodArgumentNotValidException e) {
-    return ResponseEntity.badRequest().body(ApiResponse.error(firstValidationMessage(e)));
+  @ExceptionHandler(ApiException.class)
+  public ResponseEntity<ApiResponse<Void>> handleApi(ApiException e) {
+    ResponseEntity.BodyBuilder builder = ResponseEntity.status(e.status());
+    if (e.retryAfter() != null) {
+      builder.header(HttpHeaders.RETRY_AFTER, Long.toString(Math.max(1, e.retryAfter().toSeconds())));
+    }
+    return builder.body(ApiResponse.error(e.getMessage()));
   }
 
   @ExceptionHandler(BindException.class)
-  public ResponseEntity<ApiResponse<Void>> handleBindException(BindException e) {
-    return ResponseEntity.badRequest().body(ApiResponse.error(firstValidationMessage(e)));
+  public ResponseEntity<ApiResponse<Void>> handleValidation(BindException e) {
+    String message =
+        e.getBindingResult().getFieldErrors().stream()
+            .findFirst()
+            .map(error -> error.getDefaultMessage() == null ? "Invalid input." : error.getDefaultMessage())
+            .orElse("Invalid input.");
+    return ResponseEntity.badRequest().body(ApiResponse.error(message));
   }
 
-  @ExceptionHandler(HttpMessageNotReadableException.class)
-  public ResponseEntity<ApiResponse<Void>> handleHttpMessageNotReadable(
-      HttpMessageNotReadableException e) {
-    return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request body."));
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MissingServletRequestParameterException.class,
+    HandlerMethodValidationException.class,
+    ConstraintViolationException.class
+  })
+  public ResponseEntity<ApiResponse<Void>> handleUnreadable(Exception e) {
+    return ResponseEntity.badRequest().body(ApiResponse.error("Invalid request."));
   }
 
-  @ExceptionHandler(UnauthorizedException.class)
-  public ResponseEntity<ApiResponse<Void>> handleUnauthorized(UnauthorizedException e) {
-    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(e.getMessage()));
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ApiResponse<Void>> handleMethod(HttpRequestMethodNotSupportedException e) {
+    return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(ApiResponse.error("Method not allowed."));
   }
 
-  @ExceptionHandler(OwnershipException.class)
-  public ResponseEntity<ApiResponse<Void>> handleOwnership(OwnershipException e) {
-    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error(e.getMessage()));
+  @ExceptionHandler(AccessDeniedException.class)
+  public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException e) {
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("You do not have permission to perform this action."));
   }
 
-  @ExceptionHandler(NotFoundException.class)
-  public ResponseEntity<ApiResponse<Void>> handleNotFound(NotFoundException e) {
-    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error(e.getMessage()));
-  }
-
-  @ExceptionHandler(DuplicateKeyException.class)
-  public ResponseEntity<ApiResponse<Void>> handleDuplicate(DuplicateKeyException e) {
-    return ResponseEntity.badRequest()
-        .body(ApiResponse.error("The data already exists. Please check the identifier."));
+  @ExceptionHandler(AuthenticationException.class)
+  public ResponseEntity<ApiResponse<Void>> handleAuthentication(AuthenticationException e) {
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("You are not signed in."));
   }
 
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<ApiResponse<Void>> handleDataAccess(DataAccessException e) {
-    String message = extractSqlMessage(e);
-    log.warn("DataAccessException: {}", message);
-    return ResponseEntity.status(resolveDataAccessStatus(message)).body(ApiResponse.error(message));
+    SQLException sql = findSqlException(e);
+    if (sql != null && APPLICATION_SQL_ERRORS.containsKey(sql.getErrorCode())) {
+      return ResponseEntity.status(APPLICATION_SQL_ERRORS.get(sql.getErrorCode()))
+          .body(ApiResponse.error(firstLine(sql.getMessage())));
+    }
+    log.error("event=db.error sqlState={} errorCode={}", sql == null ? null : sql.getSQLState(), sql == null ? null : sql.getErrorCode(), e);
+    return internalError("A database error occurred.");
   }
 
   @ExceptionHandler(NoResourceFoundException.class)
-  public ResponseEntity<ApiResponse<Void>> handleNoResourceFound(NoResourceFoundException e) {
+  public ResponseEntity<ApiResponse<Void>> handleNotFound(NoResourceFoundException e) {
     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiResponse.error("Resource not found."));
   }
 
   @ExceptionHandler(Exception.class)
   public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception e) {
-    log.error("Unhandled exception", e);
+    log.error("event=unhandled.exception type={}", e.getClass().getName(), e);
+    return internalError("System error. Please try again later.");
+  }
+
+  private ResponseEntity<ApiResponse<Void>> internalError(String message) {
+    String requestId = RequestIdFilter.current();
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .body(ApiResponse.error("System error. Please try again later."));
+        .body(ApiResponse.error(requestId == null ? message : message + " Reference: " + requestId));
   }
 
-  private String extractSqlMessage(DataAccessException e) {
-    Throwable cause = e;
-    while (cause.getCause() != null) {
-      cause = cause.getCause();
+  static SQLException findSqlException(Throwable e) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      if (t instanceof SQLException sql) {
+        return sql;
+      }
     }
-    if (cause instanceof SQLException sqlEx) {
-      String msg = sqlEx.getMessage();
-      if (msg == null) return "Database error.";
-      int nl = msg.indexOf('\n');
-      return (nl > 0 ? msg.substring(0, nl) : msg).trim();
-    }
-    return "Database error. Please try again.";
+    return null;
   }
 
-  private String firstValidationMessage(BindException e) {
-    return e.getBindingResult().getFieldErrors().stream()
-        .findFirst()
-        .map(error -> error.getDefaultMessage() == null ? "Invalid input." : error.getDefaultMessage())
-        .orElse("Invalid input.");
-  }
-
-  private HttpStatus resolveDataAccessStatus(String message) {
-    String normalized = message == null ? "" : message.toLowerCase();
-    if (normalized.contains("not signed in") || normalized.contains("sign in again")) {
-      return HttpStatus.UNAUTHORIZED;
+  private static String firstLine(String message) {
+    if (message == null) {
+      return "Request failed.";
     }
-    if (normalized.contains("do not have permission") || normalized.contains("permission")) {
-      return HttpStatus.FORBIDDEN;
-    }
-    if (normalized.contains("public key") || normalized.contains("grade encryption failed")) {
-      return HttpStatus.INTERNAL_SERVER_ERROR;
-    }
-    if (normalized.contains("does not exist") || normalized.contains("not found")) {
-      return HttpStatus.NOT_FOUND;
-    }
-    return HttpStatus.BAD_REQUEST;
+    int newline = message.indexOf('\n');
+    return (newline > 0 ? message.substring(0, newline) : message).trim();
   }
 }

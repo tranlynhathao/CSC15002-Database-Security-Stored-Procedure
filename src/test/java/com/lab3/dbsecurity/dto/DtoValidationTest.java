@@ -1,13 +1,11 @@
 package com.lab3.dbsecurity.dto;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
-import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
@@ -20,117 +18,60 @@ class DtoValidationTest {
   private static Validator validator;
 
   @BeforeAll
-  static void setUpValidator() {
+  static void setUp() {
     factory = Validation.buildDefaultValidatorFactory();
     validator = factory.getValidator();
   }
 
   @AfterAll
-  static void closeFactory() {
-    if (factory != null) {
-      factory.close();
-    }
+  static void tearDown() {
+    factory.close();
+  }
+
+  private static <T> Set<String> fields(Set<ConstraintViolation<T>> violations) {
+    return violations.stream().map(v -> v.getPropertyPath().toString()).collect(Collectors.toSet());
   }
 
   @Test
-  void loginRequestShouldRequireUsernameAndClientHash() {
-    LoginRequest request = new LoginRequest();
-    request.setTendn("   ");
-    request.setMatkhauHash("not-a-sha1");
-
-    Set<String> messages =
-        validator.validate(request).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertTrue(messages.contains("Username is required."));
-    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
+  void loginRequiresUsernameAndPasswordAndBoundsTheirLength() {
+    assertThat(fields(validator.validate(new Requests.Login("", "")))).containsExactlyInAnyOrder("tendn", "password");
+    assertThat(fields(validator.validate(new Requests.Login("user", "x".repeat(129))))).containsExactly("password");
+    assertThat(validator.validate(new Requests.Login("user", "a valid password"))).isEmpty();
   }
 
   @Test
-  void employeeCreateRequestShouldRejectInvalidPublicKeyAndHash() {
-    EmployeeCreateRequest request = new EmployeeCreateRequest();
-    request.setManv("NV003");
-    request.setHoten("Test Employee");
-    request.setEmail("employee@example.com");
-    request.setLuongEncrypted("ciphertext");
-    request.setTendn("employeeUser");
-    request.setMkHash("123");
-    request.setPub("");
-
-    Set<String> messages =
-        validator.validate(request).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
-    assertTrue(messages.contains("Public key is required."));
+  void loginToStringNeverContainsThePassword() {
+    assertThat(new Requests.Login("user", "s3cret-value").toString()).doesNotContain("s3cret-value");
+    assertThat(new Requests.CreateEmployee("NV1", "A", "a@b.c", "u", "STAFF", "s3cret-value").toString())
+        .doesNotContain("s3cret-value");
   }
 
   @Test
-  void employeeCreateRequestShouldAllowLongPemPublicKey() {
-    EmployeeCreateRequest request = new EmployeeCreateRequest();
-    request.setManv("NV003");
-    request.setHoten("Test Employee");
-    request.setEmail("employee@example.com");
-    request.setLuongEncrypted("ciphertext");
-    request.setTendn("employeeUser");
-    request.setMkHash("cbb66ff34abf4b0f76c8c8f64d2675c4d59ef2ce");
-    request.setPub("-----BEGIN PUBLIC KEY-----" + "A".repeat(1200) + "-----END PUBLIC KEY-----");
-
-    Set<String> messages =
-        validator.validate(request).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertFalse(messages.contains("Public key must be at most 500 characters."));
+  void createEmployeeAcceptsOnlyKnownRolesAndSafeIdentifiers() {
+    var bad = new Requests.CreateEmployee("NV 1", "Name", "not-an-email", "has space", "ROOT", "");
+    assertThat(fields(validator.validate(bad)))
+        .containsExactlyInAnyOrder("manv", "email", "tendn", "role", "initialPassword");
+    var good = new Requests.CreateEmployee("NV010", "Name", "a@example.test", "user10", "STAFF", "long enough password");
+    assertThat(validator.validate(good)).isEmpty();
   }
 
   @Test
-  void employeePublicKeyUpdateRequestShouldRequirePublicKey() {
-    EmployeePublicKeyUpdateRequest request = new EmployeePublicKeyUpdateRequest();
-    request.setPub("   ");
-
-    Set<String> messages =
-        validator.validate(request).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertTrue(messages.contains("Public key is required."));
+  void gradeRequestRejectsInjectionShapedIdentifiers() {
+    var bad = new Requests.Grade("SV1'--", "HP001;DROP", "abc");
+    assertThat(fields(validator.validate(bad))).containsExactlyInAnyOrder("masv", "mahp");
   }
 
   @Test
-  void studentDtoShouldRejectFutureBirthDateAndWhitespaceUsername() {
+  void studentPasswordIsWriteOnlyAndUsernameRequired() throws Exception {
     StudentDto dto = new StudentDto();
-    dto.setMasv("SV001");
-    dto.setHoten("Alice Parker");
-    dto.setMalop("L001");
-    dto.setNgaysinh(LocalDate.now().plusDays(1));
-    dto.setTendn("sv 001");
-    dto.setMatkhauHash("not-a-sha1");
+    dto.setMasv("SV1");
+    dto.setHoten("Name");
+    dto.setMalop("L1");
+    dto.setPassword("secret-password-123");
+    assertThat(fields(validator.validate(dto))).containsExactly("tendn");
 
-    Set<String> messages =
-        validator.validate(dto).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertTrue(messages.contains("Date of birth must not be in the future."));
-    assertTrue(messages.contains("Username must not contain spaces."));
-    assertTrue(messages.contains("Password hash must be a 40-character SHA1 hex string."));
-  }
-
-  @Test
-  void encryptedGradeRequestShouldRequireCiphertext() {
-    EncryptedGradeRequest request = new EncryptedGradeRequest();
-    request.setMasv("SV001");
-    request.setMahp("HP001");
-    request.setDiemthiEncrypted(" ");
-
-    Set<String> messages =
-        validator.validate(request).stream()
-            .map(ConstraintViolation::getMessage)
-            .collect(Collectors.toSet());
-
-    assertTrue(messages.contains("Encrypted exam score is required."));
+    dto.setTendn("sv1");
+    String json = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(dto);
+    assertThat(json).doesNotContain("secret-password-123").doesNotContain("password");
   }
 }

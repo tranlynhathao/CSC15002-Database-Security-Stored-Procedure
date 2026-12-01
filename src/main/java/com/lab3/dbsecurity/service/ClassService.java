@@ -1,49 +1,35 @@
 package com.lab3.dbsecurity.service;
 
+import com.lab3.dbsecurity.config.RequestIdFilter;
 import com.lab3.dbsecurity.dto.ClassDto;
-import com.lab3.dbsecurity.exception.BusinessException;
 import com.lab3.dbsecurity.repository.ClassRepository;
+import com.lab3.dbsecurity.security.AuthenticatedEmployee;
 import java.util.List;
-import java.util.Locale;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+/** Classes owned by the signed-in employee; ownership is enforced by the procedures. */
 @Service
 public class ClassService {
 
-  @Autowired private ClassRepository classRepository;
+  private final ClassRepository classes;
 
-  public List<ClassDto> getMyClasses(String manv) {
-    return classRepository.findByManv(manv);
+  public ClassService(ClassRepository classes) {
+    this.classes = classes;
   }
 
-  public void addClass(ClassDto dto, String manv) {
-    validateClass(dto);
-    classRepository.insert(normalizeCode(dto.getMalop()), dto.getTenlop().trim(), manv);
+  public List<ClassDto> list(AuthenticatedEmployee actor) {
+    return classes.findOwnedBy(actor.manv());
   }
 
-  public void updateClass(ClassDto dto, String manv) {
-    validateClass(dto);
-    classRepository.update(normalizeCode(dto.getMalop()), dto.getTenlop().trim(), manv);
+  public void create(AuthenticatedEmployee actor, ClassDto dto) {
+    classes.create(actor.manv(), EmployeeService.normalize(dto.getMalop()), dto.getTenlop().trim(), RequestIdFilter.current());
   }
 
-  public void deleteClass(String malop, String manv) {
-    if (malop == null || malop.isBlank()) {
-      throw new BusinessException("Class ID is required.");
-    }
-    classRepository.delete(normalizeCode(malop), manv);
+  public void update(AuthenticatedEmployee actor, String malop, ClassDto dto) {
+    classes.update(actor.manv(), EmployeeService.normalize(malop), dto.getTenlop().trim(), RequestIdFilter.current());
   }
 
-  private void validateClass(ClassDto dto) {
-    if (dto.getMalop() == null || dto.getMalop().isBlank()) {
-      throw new BusinessException("Class ID is required.");
-    }
-    if (dto.getTenlop() == null || dto.getTenlop().isBlank()) {
-      throw new BusinessException("Class name is required.");
-    }
-  }
-
-  private String normalizeCode(String value) {
-    return value.trim().toUpperCase(Locale.ROOT);
+  public void delete(AuthenticatedEmployee actor, String malop) {
+    classes.delete(actor.manv(), EmployeeService.normalize(malop), RequestIdFilter.current());
   }
 }
