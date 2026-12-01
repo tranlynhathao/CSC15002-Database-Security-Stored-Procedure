@@ -33,7 +33,7 @@ No CVSS scores are given for application findings. F9 quotes the scores that OSV
 | F6 | No function-level authorization; no least-privilege database identity | Confirmed (runtime) | High | Fixed |
 | F7 | No CSP or security headers; private key PEM in `sessionStorage` | Confirmed | Medium | Fixed |
 | F8 | SQL Server credential committed to a public repository | Confirmed (source and history) | High | Removed from tree; **revocation pending (owner action)** |
-| F9 | End-of-life framework with 90 known vulnerability records in dependencies | Confirmed (OSV) | High | Fixed |
+| F9 | End-of-life framework; 86 known vulnerabilities in runtime dependencies | Confirmed (OSV) | High | Fixed |
 | F10 | Stored XSS through inline `onclick` string building | Confirmed (browser) | Medium | Fixed |
 | F11 | App-to-database TLS configured with `trustServerCertificate=true` | Confirmed (source) | Medium | Fixed |
 
@@ -70,7 +70,7 @@ Two defence-in-depth observations are also recorded: H1, an unescaped `innerHTML
 
 **Regression tests.** `RecordSignerTest` (8 tests), `IntegrityServiceTest` (10), and `IntegrityIT` (9) cover forgery, changed signer, version and signature, a row copied to another student or course, rollback, deletion, key substitution and signed salary. Results are in [SECURITY_TEST_RESULTS.md](SECURITY_TEST_RESULTS.md).
 
-**Not protected.** Anyone who controls the application host (signing key and journal) can forge. A DBA can still delete a student together with their grades; detecting that needs a reconciliation report that does not exist yet. A DBA can roll back the whole database including ledger tables, and that is detectable only against digests stored elsewhere, which this project does not automate. See [THREAT_MODEL.md](THREAT_MODEL.md).
+**Not protected.** Anyone who controls the application host (signing key and journal) can forge. A DBA can still delete a student together with their grades; detecting that needs a reconciliation report that does not exist yet. A whole-database restore is detected by SQL Server ledger verification only against digests stored outside the database. `scripts/ledger-digest.sh` generates and verifies them and `LedgerDigestIT` shows a restored copy failing verification (Msg 37368), but digest generation is not scheduled and the store is a host directory, not immutable storage. See [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## F2 — Username enumeration
 
@@ -182,7 +182,7 @@ Two defence-in-depth observations are also recorded: H1, an unescaped `innerHTML
 
 ## F9 — End-of-life framework and vulnerable dependencies
 
-**Facts.** Spring Boot 3.2.5 is no longer supported. OSV-Scanner reported **90 vulnerability records** across the resolved dependencies, including:
+**Facts.** Spring Boot 3.2.5 is no longer supported. A CycloneDX SBOM of the baseline's 44 runtime components scanned with OSV-Scanner 2.7.1 gives **87 records = 86 unique vulnerabilities after alias merging (86 distinct CVE ids) in 12 packages**; by OSV's highest score, 12 critical, 32 high, 30 medium and 12 low or unscored. An earlier scan of `pom.xml`, which also resolved test-scope dependencies, reported 90 records. Affected packages include:
 
 | Component | Records | Highest CVSS |
 |---|---|---|
@@ -195,7 +195,7 @@ Whether any of these is exploitable through this application was **not** assesse
 
 **Remediation.**
 - Spring Boot 4.1.3, which brings Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27, Jackson 3.1.8 and mssql-jdbc 13.4.0. Also BouncyCastle 1.87.
-- OSV-Scanner on a CycloneDX SBOM of the 61 resolved runtime components reports no known vulnerabilities. Scanning `pom.xml` directly saw only 11 direct packages, which would have produced a misleading clean result, so CI scans the SBOM.
+- The same SBOM method on the hardened build (61 runtime components) reports 0. That is 86 known vulnerabilities no longer present in the dependency set; it is **not** 86 individually fixed CVEs and says nothing about vulnerabilities not yet published. Scanning `pom.xml` directly saw only 11 direct packages, which would have produced a misleading clean result, so CI scans the SBOM.
 - Dependabot is configured for Maven, Actions and Docker.
 
 ## F10 — Stored XSS through inline `onclick` building

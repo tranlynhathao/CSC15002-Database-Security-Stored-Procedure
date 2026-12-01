@@ -23,7 +23,7 @@ The review confirmed eleven weaknesses in the original build. Eight were reprodu
 | F6 | Any employee could create employees; no database least privilege | High | ADMIN/STAFF roles checked in three layers; runtime login limited to EXECUTE on 25 procedures |
 | F7 | No CSP or security headers; private key PEM in `sessionStorage` | Medium | Strict CSP, no inline code; non-extractable keys in IndexedDB; CSRF tokens |
 | F8 | SQL Server credential committed to the public repository | High | Removed, externalised, custom secret scanning. **Revocation by the account owner is still open.** |
-| F9 | End-of-life Spring Boot 3.2.5; 90 known vulnerability records | High | Spring Boot 4.1.3; 0 known vulnerabilities in the 61 resolved runtime components |
+| F9 | End-of-life Spring Boot 3.2.5; 86 known vulnerabilities (87 OSV records) in 12 runtime packages | High | Spring Boot 4.1.3; 0 known vulnerabilities in the 61 resolved runtime components (OSV, same SBOM method) |
 | F10 | Stored XSS through inline `onclick` building, which could read the private key | Medium | No inline handlers; data attributes; CSP |
 | F11 | `trustServerCertificate=true` on the database connection | Medium | Validated TLS 1.2, forced encryption |
 
@@ -45,7 +45,20 @@ Browser ──HTTPS──▶ Spring Security (CSRF, CSP, deny-by-default) ─▶
 | Confidentiality of grades and salaries | RSA-OAEP-2048 in the employee's browser; private key never leaves the browser |
 | Authenticity | Ed25519 signature by the application after authorization, with the key kept outside the database |
 | Freshness | Monotonic versions checked against an external checkpoint journal |
-| Accountability | Session actor and request id on every audit row; append-only ledger table |
+| Accountability | Session actor and request id on every audit row; append-only ledger table; ledger digests verified from outside the database |
+
+## Screenshots
+
+Synthetic data, captured from the running application in a headless browser (1440 × 900 px viewport captures, not resized).
+
+| | |
+|---|---|
+| ![Dashboard with a verified encryption key](docs/security/media/02-dashboard-key-verified.png) | ![Grades decrypted after signature verification](docs/security/media/03-grades-verified.png) |
+| The employee's own key is registered and **VERIFIED**; the private key is non-extractable | Grades entered through the UI, signed by the application, decrypted in the browser |
+| ![A DBA-modified grade is rejected](docs/security/media/04-grades-dba-tamper-detected.png) | ![Audit log](docs/security/media/06-audit-log-admin.png) |
+| A DBA copied another row's ciphertext into HP002: **Integrity check failed** | Administrator's view of the append-only audit log, including the integrity failure |
+
+`05-xss-payload-rendered-as-text.png` shows the F10 payload stored as a student name and rendered as text.
 
 Details: [SECURITY_ARCHITECTURE.md](docs/security/SECURITY_ARCHITECTURE.md) · [THREAT_MODEL.md](docs/security/THREAT_MODEL.md) · [DATABASE_ACCESS_MODEL.md](docs/security/DATABASE_ACCESS_MODEL.md)
 
@@ -70,6 +83,7 @@ scripts/dev-setup.sh            # random secrets, development CA, certificates, 
 docker compose up -d --build
 open https://localhost:8443/    # user "admin"; password in deploy/secrets/bootstrap_admin_password
 security/demo/demo.sh           # the ten demonstrations, with real output
+scripts/ledger-digest.sh generate && scripts/ledger-digest.sh verify   # ledger digests outside the database
 ```
 
 SQL Server is not published on any port. See [DEPLOYMENT_SECURITY.md](docs/security/DEPLOYMENT_SECURITY.md).
@@ -99,7 +113,7 @@ Actions are pinned to commit SHAs and run with read-only permissions. See [CI_SE
 ## Limitations
 
 - A compromised application host can forge records (it holds the signing key and the checkpoint journal). The database trusts the runtime login to state the acting user.
-- A DBA deleting a student together with their grades, or restoring the whole database, is not detected by the application. Ledger digests are not stored off-host automatically.
+- A DBA deleting a student together with their grades is not detected. A whole-database restore is detected only by `scripts/ledger-digest.sh verify` against digests generated earlier and kept outside the database; generation is manual and the store is a host directory, not immutable storage.
 - Throttling is in memory and per instance.
 - Coursework accounts that have not signed in again keep crackable SHA-1 digests until they are reset.
 - The exposed coursework credential (F8) must be revoked by its owner; it remains in public history.
