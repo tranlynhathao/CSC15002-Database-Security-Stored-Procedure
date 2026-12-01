@@ -1,0 +1,125 @@
+# Local, reproducible deployment. Run scripts/dev-setup.sh first: it creates deploy/secrets and
+# deploy/certs (git-ignored) with random passwords, a development CA, TLS certificates and the
+# record-signing key. No credential is written in this file.
+#
+# Networks: SQL Server is attached only to "backend", which is internal (no route outside the
+# Docker host and no published port). The application is the only service on both networks and
+# publishes HTTPS on 127.0.0.1 only.
+name: dbsec
+
+x-mssql-image: &mssql-image mcr.microsoft.com/mssql/server:2022-CU20-ubuntu-22.04@sha256:7c29dfbac885ad7519e219c7fe4aee0e67283e21a10e9c252d13b0fbde1866f8
+
+services:
+  # Copies the database TLS certificate into the data volume with the ownership and mode
+  # SQL Server requires, and writes mssql.conf (TLS 1.2 only, encryption forced).
+  db-tls-init:
+    image: *mssql-image
+    platform: linux/amd64
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        install -d -o 10001 -g 0 -m 0750 /var/opt/mssql/certs /var/opt/mssql/audit
+        install -o 10001 -g 0 -m 0444 /run/secrets/db_tls_cert /var/opt/mssql/certs/server.crt
+        install -o 10001 -g 0 -m 0400 /run/secrets/db_tls_key /var/opt/mssql/certs/server.key
+        printf '[network]\ntlscert = /var/opt/mssql/certs/server.crt\ntlskey = /var/opt/mssql/certs/server.key\ntlsprotocols = 1.2\nforceencryption = 1\n' > /var/opt/mssql/mssql.conf
+        chown 10001:0 /var/opt/mssql/mssql.conf
+    secrets: [db_tls_cert, db_tls_key]
+    volumes: [mssql-data:/var/opt/mssql]
+
+  db:
+    image: *mssql-image
+    platform: linux/amd64
+    depends_on:
+      db-tls-init: {condition: service_completed_successfully}
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+    # The image only reads the sa password from MSSQL_SA_PASSWORD; it is exported for the server
+    # process from the secret file instead of being stored in the container configuration.
+    entrypoint: ["/bin/bash", "-c", "MSSQL_SA_PASSWORD=\"$$(cat /run/secrets/db_sa_password)\" exec /opt/mssql/bin/sqlservr"]
+    secrets: [db_sa_password]
+    volumes: [mssql-data:/var/opt/mssql]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$(cat /run/secrets/db_sa_password)\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -N -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  # Applies database/hardened with the identity each script needs (see database/hardened/apply.sh).
+  # Runs as root only to add the development CA to this short-lived container's trust store, so
+  # sqlcmd validates the server certificate (no -C / TrustServerCertificate).
+  db-migrate:
+    image: *mssql-image
+    platform: linux/amd64
+    user: "0:0"
+    depends_on:
+      db: {condition: service_healthy}
+    entrypoint: ["/bin/bash", "-c", "install -m 0644 /run/secrets/db_ca /usr/local/share/ca-certificates/dbsec-dev-ca.crt && update-ca-certificates >/dev/null && exec bash /opt/dbsec/hardened/apply.sh"]
+    environment:
+      SQLSERVER: db,1433
+      SQLCMD_TLS_ARGS: "-N"
+      SA_PASSWORD_FILE: /run/secrets/db_sa_password
+      MIGRATOR_PASSWORD_FILE: /run/secrets/db_migrator_password
+      APP_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_sa_password, db_migrator_password, db_app_password, db_ca]
+    volumes: [./database/hardened:/opt/dbsec/hardened:ro]
+    networks: [backend]
+
+  app:
+    build: .
+    image: dbsec-app:local
+    depends_on:
+      db-migrate: {condition: service_completed_successfully}
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8443"
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEYSTORE: /run/secrets/app_tls_keystore
+      COOKIE_SECURE: "true"
+      SECRETS_DIR: /run/secrets/
+      # TLS to SQL Server, validated against the development CA and the host name "db".
+      DB_URL: "jdbc:sqlserver://db:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=false;hostNameInCertificate=db;trustStore=/run/secrets/db_truststore;trustStoreType=PKCS12"
+      DB_USERNAME: dbsec_app
+      INTEGRITY_ACTIVE_KID: ${INTEGRITY_ACTIVE_KID:-dev-k1}
+      INTEGRITY_KEYS_DIR: /run/integrity-keys
+      INTEGRITY_CHECKPOINT_FILE: /var/lib/dbsec/checkpoints.log
+      BOOTSTRAP_ADMIN_MANV: ADM01
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/bootstrap_admin_password
+    secrets: [db_app_password, db_truststore, db_truststore_password, app_tls_keystore, app_tls_keystore_password, bootstrap_admin_password]
+    volumes:
+      - ./deploy/secrets/integrity:/run/integrity-keys:ro
+      - integrity-checkpoints:/var/lib/dbsec
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:8443:8443"]
+    networks: [backend, frontend]
+
+networks:
+  backend:
+    internal: true
+  frontend: {}
+
+volumes:
+  mssql-data: {}
+  integrity-checkpoints: {}
+
+secrets:
+  db_sa_password: {file: ./deploy/secrets/db_sa_password}
+  db_migrator_password: {file: ./deploy/secrets/db_migrator_password}
+  db_app_password: {file: ./deploy/secrets/db_app_password}
+  db_tls_cert: {file: ./deploy/certs/db.crt}
+  db_ca: {file: ./deploy/certs/ca.crt}
+  db_truststore: {file: ./deploy/certs/db-truststore.p12}
+  db_truststore_password: {file: ./deploy/secrets/db_truststore_password}
+  db_tls_key: {file: ./deploy/certs/db.key}
+  app_tls_keystore: {file: ./deploy/certs/app.p12}
+  app_tls_keystore_password: {file: ./deploy/secrets/app_tls_keystore_password}
+  bootstrap_admin_password: {file: ./deploy/secrets/bootstrap_admin_password}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 4</div>
+              <div class="app-sub">Database Security</div>
             </div>
           </div>
         </div>
@@ -25,112 +25,44 @@
           <div class="manv" id="sidebarEmail"></div>
         </div>
         <nav class="sidebar-nav">
-          <div class="nav-item active" onclick="window.location = '/dashboard.html'">
-            <span class="nav-item-icon">&#9632;</span>
-            Dashboard
-          </div>
-          <div class="nav-item" onclick="window.location = '/employees.html'">
-            <span class="nav-item-icon">&#9786;</span>
-            Employees
-          </div>
-          <div class="nav-item" onclick="window.location = '/classes.html'">
-            <span class="nav-item-icon">&#9776;</span>
-            Class Management
-          </div>
+          <div class="nav-item active" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
         </nav>
         <div class="sidebar-footer">
           <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
         </div>
       </aside>
-
       <div class="main-area">
         <header class="page-header">
           <div>
-            <div class="page-title">System Dashboard</div>
-            <div class="breadcrumb">Overview for the currently signed-in employee</div>
+            <div class="page-title">Dashboard</div>
+            <div class="breadcrumb">Your profile, encryption key and salary</div>
           </div>
-          <div style="display: flex; gap: 10px">
-            <button class="btn btn-secondary" onclick="window.location = '/employees.html'">Employee Management</button>
-            <button class="btn btn-primary" onclick="window.location = '/classes.html'">Open Class Management &rarr;</button>
+          <div class="u-row">
+            <button class="btn btn-primary" data-href="/classes.html">Open Class Management &rarr;</button>
           </div>
         </header>
-
         <div class="content-area">
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-card-row">
-                <div>
-                  <div class="stat-value" id="statClassCount">-</div>
-                  <div class="stat-label">Managed classes</div>
-                </div>
-                <div class="stat-icon stat-icon-blue">&#9632;</div>
-              </div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-row">
-                <div>
-                  <div class="stat-value" id="statStudentTotal">-</div>
-                  <div class="stat-label">Total students</div>
-                </div>
-                <div class="stat-icon stat-icon-green">&#9824;</div>
-              </div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-row">
-                <div>
-                  <div class="stat-value" id="statCourseCount">-</div>
-                  <div class="stat-label">Courses</div>
-                </div>
-                <div class="stat-icon stat-icon-orange">&#9670;</div>
-              </div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-row">
-                <div>
-                  <div class="stat-value" id="statPubkey" style="font-size: 14px; letter-spacing: -0.3px">-</div>
-                  <div class="stat-label">Private key status</div>
-                </div>
-                <div class="stat-icon stat-icon-teal">&#9670;</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="page-note">
-            Lab 4 moves encryption and decryption to the browser. The salary and grade values returned by SQL Server remain encrypted ciphertext; they are decrypted here only if the matching private key is available in the current browser session.
-          </div>
-
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title">Private key controls</div>
-            </div>
-            <div class="page-note" style="margin-bottom: 16px">
-              Private keys are never stored in SQL Server or by the backend. This browser keeps them only for the active session. Export a PEM backup when an employee is created, then import it explicitly when you need to decrypt salary or grade ciphertext again.
-            </div>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap">
-              <button class="btn btn-secondary" id="btnExportCurrentKey" type="button">Export current private key</button>
-              <button class="btn btn-primary" id="btnImportCurrentKey" type="button">Import private key</button>
-              <button class="btn btn-secondary" id="btnClearCurrentKey" type="button">Clear session key</button>
-              <input type="file" id="currentKeyFileInput" accept=".pem,text/plain" hidden />
-            </div>
-          </div>
-
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Current employee information</div>
-                <div class="card-subtitle">Loaded from stored procedure SP_SEL_NHANVIEN_BY_MANV</div>
+                <div class="card-title">Profile</div>
+                <div class="card-subtitle">Values marked VERIFIED were checked against the server's record-signing keys</div>
               </div>
             </div>
             <div class="table-wrap">
               <table>
                 <tbody>
-                  <tr><th style="width: 220px">Employee ID</th><td id="infoManv">-</td></tr>
+                  <tr><th class="u-col-220">Employee ID</th><td id="infoManv">-</td></tr>
                   <tr><th>Full name</th><td id="infoHoten">-</td></tr>
                   <tr><th>Email</th><td id="infoEmail">-</td></tr>
+                  <tr><th>Username</th><td id="infoTendn">-</td></tr>
+                  <tr><th>Role</th><td id="infoRole">-</td></tr>
                   <tr><th>Salary</th><td id="infoLuong">-</td></tr>
-                  <tr><th>Username (TENDN)</th><td id="infoTendn">-</td></tr>
-                  <tr><th>Public key (PUBKEY)</th><td id="infoPubkey">-</td></tr>
-                  <tr><th>Private key state</th><td id="infoKeyState">-</td></tr>
+                  <tr><th>Encryption public key</th><td id="infoPubkey">-</td></tr>
+                  <tr><th>Private key in this browser</th><td id="infoKeyState">-</td></tr>
                 </tbody>
               </table>
             </div>
@@ -138,19 +70,43 @@
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">Quick guide</div>
+              <div class="card-title">Encryption key</div>
             </div>
-            <div class="page-note" style="margin-bottom: 0">
-              1. Open <strong>Employee Management</strong> to create a new employee. The browser will generate the RSA-2048 key pair, hash the password, encrypt the salary, keep the private key in the current session, and download a PEM backup.<br />
-              2. Open <strong>Class Management</strong> to work with the classes you own.<br />
-              3. Use <strong>Import private key</strong> when you need to decrypt previously stored ciphertext in a new browser session.<br />
-              4. On the student page, choose <strong>Enter Grades</strong>. The exam score is encrypted in the browser with the current employee public key before it is stored in <code>BANGDIEM</code>.
+            <div class="page-note mb-16">
+              Your salary and the grades you enter are encrypted to your public key and can be decrypted only with your
+              private key. The private key is generated in this browser, stored here as a non-extractable key, and offered
+              once as a PEM backup download. The server and the database never receive it. Generating a new key makes data
+              encrypted to the old key undecryptable with the new one.
             </div>
+            <div class="u-row-wrap">
+              <button class="btn btn-primary" type="button" data-action="generateKey">Generate and register a new key pair</button>
+              <button class="btn btn-secondary" type="button" data-action="importKey">Import private key backup</button>
+              <button class="btn btn-secondary" type="button" data-action="forgetKey">Remove key from this browser</button>
+              <input type="file" id="keyFileInput" accept=".pem,text/plain" hidden />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Change password</div>
+            </div>
+            <form id="passwordForm" autocomplete="off">
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="currentPassword">Current password</label>
+                  <input type="password" id="currentPassword" autocomplete="current-password" maxlength="128" required />
+                </div>
+                <div class="form-group">
+                  <label for="newPassword">New password (at least 12 characters)</label>
+                  <input type="password" id="newPassword" autocomplete="new-password" minlength="12" maxlength="128" required />
+                </div>
+              </div>
+              <button class="btn btn-secondary" type="submit">Change password</button>
+            </form>
           </div>
         </div>
       </div>
     </div>
-
     <script src="/assets/js/api.js"></script>
     <script src="/assets/js/crypto.js"></script>
     <script src="/assets/js/auth.js"></script>

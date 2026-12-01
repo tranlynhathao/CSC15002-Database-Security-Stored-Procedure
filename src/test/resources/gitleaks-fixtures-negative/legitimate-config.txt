@@ -1,0 +1,10 @@
+# SYNTHETIC NEGATIVE FIXTURE - legitimate configuration shapes that must NOT be reported.
+# CI scans this directory on its own and FAILS the job if any rule matches here.
+spring.datasource.password=${DB_PASSWORD:${db_app_password:}}
+spring.datasource.password=${DB_PASSWORD}
+url=jdbc:sqlserver://db:1433;databaseName=QLSVNhom;encrypt=true;trustServerCertificate=false;hostNameInCertificate=db
+SQLCMDPASSWORD="$(cat /run/secrets/db_sa_password)" sqlcmd -S db -U sa -N -Q "SELECT 1"
+sqlcmd -S db,1433 -U sa -P "$SQLCMDPASSWORD" -i script.sql
+  db_sa_password: {file: ./deploy/secrets/db_sa_password}
+MSSQL_SA_PASSWORD="$$(cat /run/secrets/db_sa_password)"
+trustStorePassword=CHANGE_ME

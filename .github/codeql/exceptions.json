@@ -1,0 +1,10 @@
+[
+  {
+    "rule": "java/potentially-weak-cryptographic-algorithm",
+    "file": "src/main/java/com/lab3/dbsecurity/security/PasswordService.java",
+    "reason": "SHA-1 is used only to verify a coursework password digest once, on the server, against a plaintext the user typed, after which the digest is replaced by Argon2id (finding F5 migration path). It is not used to store or protect new data.",
+    "reviewer": "repository owner",
+    "reviewed": "2026-12-01",
+    "expires": "2027-06-30"
+  }
+]

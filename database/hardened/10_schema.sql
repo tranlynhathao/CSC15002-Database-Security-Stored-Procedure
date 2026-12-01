@@ -1,0 +1,100 @@
+-- ============================================================
+-- 10_schema.sql  (run as dbsec_migrator)
+-- Hardened schema. Differences from the coursework schema:
+--   * NHANVIEN.VAITRO role column (ADMIN / STAFF) for function-level authorization.
+--   * Passwords: server-side Argon2id hashes (PASSWORD_HASH). LEGACY_SHA1 exists only for accounts
+--     migrated from the coursework database and is cleared on the first successful sign-in.
+--   * Encrypted salary, public key and grades carry a version, a signing-key id and an Ed25519
+--     signature produced by the application's signing service (key held outside the database).
+--   * BANGDIEM is an updatable ledger table and AUDIT_LOG an append-only ledger table
+--     (SQL Server 2022 ledger), so changes leave tamper-evident history.
+-- ============================================================
+USE QLSVNhom;
+GO
+SET NOCOUNT ON;
+GO
+
+IF OBJECT_ID(N'dbo.NHANVIEN', N'U') IS NULL
+CREATE TABLE dbo.NHANVIEN (
+    MANV                VARCHAR(20)     NOT NULL CONSTRAINT PK_NHANVIEN PRIMARY KEY,
+    HOTEN               NVARCHAR(100)   NOT NULL,
+    EMAIL               VARCHAR(100)    NULL,
+    TENDN               NVARCHAR(100)   NOT NULL CONSTRAINT UQ_NHANVIEN_TENDN UNIQUE,
+    VAITRO              VARCHAR(16)     NOT NULL CONSTRAINT CK_NHANVIEN_VAITRO CHECK (VAITRO IN ('ADMIN', 'STAFF')),
+    IS_ACTIVE           BIT             NOT NULL CONSTRAINT DF_NHANVIEN_IS_ACTIVE DEFAULT 1,
+    PASSWORD_HASH       VARCHAR(255)    NULL,
+    LEGACY_SHA1         VARBINARY(20)   NULL,
+    PASSWORD_CHANGED_AT DATETIME2(3)    NULL,
+    LUONG               VARBINARY(MAX)  NULL,
+    LUONG_VERSION       INT             NOT NULL CONSTRAINT DF_NHANVIEN_LUONG_VERSION DEFAULT 0,
+    LUONG_KID           VARCHAR(64)     NULL,
+    LUONG_SIG           VARBINARY(128)  NULL,
+    LUONG_SET_BY        VARCHAR(20)     NULL,
+    PUBKEY              VARCHAR(MAX)    NULL,
+    PUBKEY_VERSION      INT             NOT NULL CONSTRAINT DF_NHANVIEN_PUBKEY_VERSION DEFAULT 0,
+    PUBKEY_KID          VARCHAR(64)     NULL,
+    PUBKEY_SIG          VARBINARY(128)  NULL,
+    CONSTRAINT CK_NHANVIEN_ONE_CREDENTIAL CHECK (PASSWORD_HASH IS NULL OR LEGACY_SHA1 IS NULL)
+);
+GO
+
+IF OBJECT_ID(N'dbo.LOP', N'U') IS NULL
+CREATE TABLE dbo.LOP (
+    MALOP   VARCHAR(20)    NOT NULL CONSTRAINT PK_LOP PRIMARY KEY,
+    TENLOP  NVARCHAR(100)  NOT NULL,
+    MANV    VARCHAR(20)    NOT NULL CONSTRAINT FK_LOP_NHANVIEN REFERENCES dbo.NHANVIEN (MANV)
+);
+GO
+
+IF OBJECT_ID(N'dbo.SINHVIEN', N'U') IS NULL
+CREATE TABLE dbo.SINHVIEN (
+    MASV          NVARCHAR(20)   NOT NULL CONSTRAINT PK_SINHVIEN PRIMARY KEY,
+    HOTEN         NVARCHAR(100)  NOT NULL,
+    NGAYSINH      DATE           NULL,
+    DIACHI        NVARCHAR(200)  NULL,
+    MALOP         VARCHAR(20)    NOT NULL CONSTRAINT FK_SINHVIEN_LOP REFERENCES dbo.LOP (MALOP),
+    TENDN         NVARCHAR(50)   NOT NULL CONSTRAINT UQ_SINHVIEN_TENDN UNIQUE,
+    PASSWORD_HASH VARCHAR(255)   NULL
+);
+GO
+
+IF OBJECT_ID(N'dbo.HOCPHAN', N'U') IS NULL
+CREATE TABLE dbo.HOCPHAN (
+    MAHP   VARCHAR(20)    NOT NULL CONSTRAINT PK_HOCPHAN PRIMARY KEY,
+    TENHP  NVARCHAR(100)  NOT NULL,
+    SOTC   INT            NULL
+);
+GO
+
+IF OBJECT_ID(N'dbo.BANGDIEM', N'U') IS NULL
+CREATE TABLE dbo.BANGDIEM (
+    MASV        NVARCHAR(20)    NOT NULL CONSTRAINT FK_BANGDIEM_SINHVIEN REFERENCES dbo.SINHVIEN (MASV),
+    MAHP        VARCHAR(20)     NOT NULL CONSTRAINT FK_BANGDIEM_HOCPHAN REFERENCES dbo.HOCPHAN (MAHP),
+    DIEMTHI     VARBINARY(MAX)  NOT NULL,
+    VERSION     INT             NOT NULL,
+    SIG_KID     VARCHAR(64)     NOT NULL,
+    SIG         VARBINARY(128)  NOT NULL,
+    UPDATED_BY  VARCHAR(20)     NOT NULL,
+    UPDATED_AT  DATETIME2(3)    NOT NULL,
+    CONSTRAINT PK_BANGDIEM PRIMARY KEY (MASV, MAHP)
+)
+WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.BANGDIEM_HISTORY), LEDGER = ON);
+GO
+
+IF OBJECT_ID(N'dbo.AUDIT_LOG', N'U') IS NULL
+CREATE TABLE dbo.AUDIT_LOG (
+    ID          BIGINT IDENTITY(1, 1) NOT NULL CONSTRAINT PK_AUDIT_LOG PRIMARY KEY,
+    EVENT_TIME  DATETIME2(3)   NOT NULL CONSTRAINT DF_AUDIT_LOG_EVENT_TIME DEFAULT SYSUTCDATETIME(),
+    ACTOR_MANV  VARCHAR(20)    NULL,
+    ACTION      VARCHAR(64)    NOT NULL,
+    TARGET_TYPE VARCHAR(32)    NULL,
+    TARGET_ID   NVARCHAR(100)  NULL,
+    OUTCOME     VARCHAR(16)    NOT NULL CONSTRAINT CK_AUDIT_LOG_OUTCOME CHECK (OUTCOME IN ('SUCCESS', 'DENIED', 'FAILURE')),
+    REQUEST_ID  VARCHAR(64)    NULL,
+    DETAIL      NVARCHAR(400)  NULL
+)
+WITH (LEDGER = ON (APPEND_ONLY = ON));
+GO
+
+PRINT N'Hardened schema ready.';
+GO

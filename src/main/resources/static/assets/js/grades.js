@@ -113,6 +113,38 @@ async function loadGrades() {
   }
 }
 
+const INTEGRITY_TEXT = {
+  ROLLBACK_DETECTED: "Rolled back to an older version",
+  INVALID_SIGNATURE: "Modified outside the application",
+  UNKNOWN_KEY: "Signed with an untrusted key",
+  UNSIGNED: "Not signed",
+  NOT_CHECKPOINTED: "No rollback checkpoint",
+  MISSING: "Deleted outside the application",
+};
+
+async function scoreCellFor(employee, grade) {
+  if (grade.integrity !== "VERIFIED") {
+    // The server withholds ciphertext that failed verification; nothing is decrypted or shown.
+    const text = INTEGRITY_TEXT[grade.integrity] || grade.integrity;
+    return `<span class="badge badge-danger">Integrity check failed: ${escapeHtml(text)}</span>`;
+  }
+  const publicKey = employee?.publicKey;
+  let decrypted = null;
+  try {
+    decrypted = await DbsecCrypto.decryptFor(employee.manv, publicKey?.value, grade.diemthiEncrypted);
+  } catch {
+    return '<span class="badge badge-encrypt">Encrypted to a different key</span>';
+  }
+  if (decrypted == null) {
+    return '<span class="badge badge-encrypt">Encrypted - private key not in this browser</span>';
+  }
+  // Second layer: the encrypted payload must name this row.
+  const verified = decodeVerifiedGradePayload(employee, grade, decrypted);
+  return verified.status === "ok"
+    ? `<span class="badge badge-success">${escapeHtml(verified.score)}</span> <span class="u-text-12 text-muted">v${escapeHtml(grade.version)} by ${escapeHtml(grade.updatedBy)}</span>`
+    : '<span class="badge badge-danger">Integrity check failed: payload context</span>';
+}
+
 async function renderGrades(grades) {
   const tableBody = document.getElementById("gradeTableBody");
   if (!tableBody) return;
@@ -130,54 +162,33 @@ async function renderGrades(grades) {
 
   const employee = getCurrentEmployee();
   const rows = await Promise.all(
-    grades.map(async (grade) => {
-      const decrypted = await CryptoLab4.tryDecryptForEmployee(
-        employee?.manv,
-        employee?.pubkey,
-        grade.diemthiEncrypted,
-      );
-      let scoreCell = '<span class="badge badge-encrypt">Encrypted - private key unavailable</span>';
-      if (decrypted) {
-        const verified = decodeVerifiedGradePayload(employee, grade, decrypted);
-        scoreCell =
-          verified.status === "ok"
-            ? `<span class="badge badge-success">${escapeHtml(verified.score)}</span>`
-            : '<span class="badge badge-encrypt">Integrity check failed</span>';
-      }
-
-      return `
+    grades.map(
+      async (grade) => `
         <tr>
           <td><span class="badge badge-primary">${escapeHtml(grade.mahp)}</span></td>
-          <td>${escapeHtml(grade.tenhp)}</td>
-          <td>${scoreCell}</td>
+          <td>${escapeHtml(grade.tenhp || "")}</td>
+          <td>${await scoreCellFor(employee, grade)}</td>
           <td class="text-right">
-            <button class="btn btn-sm btn-secondary" data-mahp="${escapeHtml(grade.mahp)}" onclick="prepareEditGrade(this.dataset.mahp)">
-              Edit
-            </button>
+            <button class="btn btn-sm btn-secondary" data-action="prepareEditGrade" data-mahp="${escapeHtml(grade.mahp)}">Edit</button>
           </td>
-        </tr>
-      `;
-    }),
+        </tr>`,
+    ),
   );
-
   tableBody.innerHTML = rows.join("");
 }
 
-window.prepareEditGrade = function (mahp) {
+function prepareEditGrade(data) {
   isEditMode = true;
   clearFieldErrors("gradeModal");
-
   document.querySelector(".modal-title").textContent = "Edit Exam Grade";
-  document.getElementById("formGradeAction").textContent = "Update and Save";
-
+  document.getElementById("formGradeAction").textContent = "Encrypt and Save";
   const select = document.getElementById("formMahp");
-  select.value = mahp;
+  select.value = data.mahp;
   select.disabled = true;
-
   document.getElementById("formDiemthi").value = "";
-  document.getElementById("editGradeId").value = mahp;
+  document.getElementById("editGradeId").value = data.mahp;
   openModal("gradeModal");
-};
+}
 
 function openGradeModal() {
   isEditMode = false;
@@ -188,7 +199,6 @@ function openGradeModal() {
   select.value = "";
   select.disabled = false;
   document.getElementById("formDiemthi").value = "";
-  const employee = getCurrentEmployee();
   document.getElementById("cryptoNote").textContent =
     "The exam score and its context (student ID, course ID, employee ID) will be encrypted in this browser before submission.";
   openModal("gradeModal");
@@ -233,51 +243,37 @@ function validateGradeForm() {
 }
 
 function wireModal() {
-  document
-    .getElementById("formGradeAction")
-    .addEventListener("click", async () => {
-      const payload = validateGradeForm();
-      if (!payload) return;
+  document.getElementById("formGradeAction").addEventListener("click", async () => {
+    const payload = validateGradeForm();
+    if (!payload) return;
 
-      const employee = getCurrentEmployee();
-      if (!employee?.pubkey) {
-        showModalError("gradeModal", "The current employee does not have a stored public key.");
-        return;
-      }
+    const employee = getCurrentEmployee();
+    if (employee?.publicKey?.integrity !== "VERIFIED") {
+      showModalError("gradeModal", "Your encryption key is missing or failed verification. Register a key on the dashboard first.");
+      return;
+    }
 
-      const publicKeyState = await CryptoLab4.inspectEmployeePublicKey(employee.pubkey);
-      if (!publicKeyState.valid) {
-        showModalError("gradeModal", publicKeyState.message);
-        return;
+    showLoading();
+    try {
+      const encrypted = await DbsecCrypto.encryptFor(employee.publicKey, buildEncryptedGradePayload(employee, payload));
+      const response = await api.put("/api/grades", { masv: payload.masv, mahp: payload.mahp, diemthiEncrypted: encrypted });
+      if (response?.success) {
+        closeModal("gradeModal");
+        showToast(response.message || "Grade saved.", "success");
+        await loadGrades();
+      } else {
+        showModalError("gradeModal", response?.message || "Unable to save the grade.");
       }
-
-      showLoading();
-      try {
-        const plaintextPayload = buildEncryptedGradePayload(employee, payload);
-        const encrypted = await CryptoLab4.encryptTextWithPublicKeyPem(employee.pubkey, plaintextPayload);
-        const method = isEditMode ? "put" : "post";
-        const response = await api[method]("/api/grades", {
-          masv: payload.masv,
-          mahp: payload.mahp,
-          diemthiEncrypted: encrypted,
-        });
-        if (response && response.success) {
-          closeModal("gradeModal");
-          showToast(response.message || "Grade saved successfully.", "success");
-          await loadGrades();
-        } else {
-          showModalError("gradeModal", response?.message || "Unable to save the grade.");
-        }
-      } catch (error) {
-        showModalError("gradeModal", error?.message || "Unable to encrypt and save the grade.");
-      } finally {
-        hideLoading();
-      }
-    });
+    } catch (error) {
+      showModalError("gradeModal", error?.message || "Unable to encrypt and save the grade.");
+    } finally {
+      hideLoading();
+    }
+  });
 
   document.getElementById("gradeModal").addEventListener("click", (event) => {
     if (event.target === event.currentTarget) closeModal("gradeModal");
   });
 }
 
-window.openGradeModal = openGradeModal;
+registerActions({ openGradeModal, prepareEditGrade });

@@ -1,0 +1,2 @@
+# OSV-Scanner configuration. Vulnerabilities may be ignored only with an entry here that states the
+# reason, the reviewer and an expiry date (ignoreUntil). There are currently no exceptions.

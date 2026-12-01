@@ -35,6 +35,21 @@ bin/
 *.ear
 *.log
 
-src/main/resources/application.properties
 application-prod.properties
 application-local.properties
+
+# Secrets and local runtime state (never commit)
+.env
+.env.*
+!.env.example
+secrets/
+deploy/secrets/
+deploy/certs/
+var/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+!src/test/resources/**/*.pem
+deploy/ledger-digests/

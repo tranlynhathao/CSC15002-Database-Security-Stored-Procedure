@@ -1,78 +1,56 @@
 package com.lab3.dbsecurity.repository;
 
-import com.lab3.dbsecurity.model.Employee;
-import com.lab3.dbsecurity.util.BinaryCodec;
+import static com.lab3.dbsecurity.db.Procedures.p;
+
+import com.lab3.dbsecurity.db.Procedures;
 import java.sql.Types;
-import java.util.List;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.SqlParameter;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
+import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AuthRepository {
 
-  @Autowired private JdbcTemplate jdbc;
-
-  public Employee login(String tendn, byte[] matkhauHash) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName("SP_SEL_PUBLIC_ENCRYPT_NHANVIEN")
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(
-                new SqlParameter("TENDN", Types.NVARCHAR), new SqlParameter("MK", Types.VARBINARY))
-            .returningResultSet(
-                "emp",
-                (rs, rowNum) ->
-                    new Employee(
-                        rs.getString("MANV"),
-                        rs.getString("HOTEN"),
-                        rs.getString("EMAIL"),
-                        BinaryCodec.toBase64(rs.getBytes("LUONG")),
-                        null,
-                        null));
-
-    Map<String, Object> result =
-        call.execute(new MapSqlParameterSource().addValue("TENDN", tendn).addValue("MK", matkhauHash));
-
-    @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("emp");
-    return (employees != null && !employees.isEmpty()) ? employees.get(0) : null;
+  /** Stored credential. The application never returns it to a client or writes it to a log. */
+  public record Credential(String manv, String role, boolean active, String passwordHash, byte[] legacySha1) {
+    @Override
+    public String toString() {
+      return "Credential[manv=" + manv + ", role=" + role + ", <redacted>]";
+    }
   }
 
-  public Employee findByManv(String manv) {
-    return executeEmployeeLookup(
-        "SP_SEL_NHANVIEN_BY_MANV", new MapSqlParameterSource().addValue("MANV", manv));
+  private final Procedures procedures;
+
+  public AuthRepository(Procedures procedures) {
+    this.procedures = procedures;
   }
 
-  private Employee executeEmployeeLookup(String procedureName, MapSqlParameterSource params) {
-    SimpleJdbcCall call =
-        new SimpleJdbcCall(jdbc)
-            .withProcedureName(procedureName)
-            .withoutProcedureColumnMetaDataAccess()
-            .declareParameters(resolveParameters(procedureName))
-            .returningResultSet(
-                "emp",
-                (rs, rowNum) ->
-                    new Employee(
-                        rs.getString("MANV"),
-                        rs.getString("HOTEN"),
-                        rs.getString("EMAIL"),
-                        BinaryCodec.toBase64(rs.getBytes("LUONG")),
-                        rs.getString("TENDN"),
-                        rs.getString("PUBKEY")));
-
-    Map<String, Object> result = call.execute(params);
-
-    @SuppressWarnings("unchecked")
-    List<Employee> employees = (List<Employee>) result.get("emp");
-    return (employees != null && !employees.isEmpty()) ? employees.get(0) : null;
+  public Optional<Credential> findCredential(String tendn) {
+    return procedures.queryOne(
+        "USP_AUTH_GET_CREDENTIAL",
+        (rs, i) ->
+            new Credential(
+                rs.getString("MANV"),
+                rs.getString("VAITRO"),
+                rs.getBoolean("IS_ACTIVE"),
+                rs.getString("PASSWORD_HASH"),
+                rs.getBytes("LEGACY_SHA1")),
+        p("TENDN", Types.NVARCHAR, tendn));
   }
 
-  private SqlParameter[] resolveParameters(String procedureName) {
-    return new SqlParameter[] {new SqlParameter("MANV", Types.NVARCHAR)};
+  public void upgradeLegacyPassword(String manv, byte[] expectedLegacy, String argon2Hash, String requestId) {
+    procedures.execute(
+        "USP_AUTH_UPGRADE_LEGACY_PASSWORD",
+        p("MANV", Types.VARCHAR, manv),
+        p("EXPECTED_LEGACY", Types.VARBINARY, expectedLegacy),
+        p("PASSWORD_HASH", Types.VARCHAR, argon2Hash),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
+  }
+
+  public void changePassword(String actor, String argon2Hash, String requestId) {
+    procedures.execute(
+        "USP_AUTH_CHANGE_PASSWORD",
+        p("ACTOR", Types.VARCHAR, actor),
+        p("PASSWORD_HASH", Types.VARCHAR, argon2Hash),
+        p("REQUEST_ID", Types.VARCHAR, requestId));
   }
 }

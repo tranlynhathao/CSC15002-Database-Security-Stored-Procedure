@@ -1376,3 +1376,18 @@ textarea:disabled {
 @media (max-width: 480px) {
   .stats-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- utilities replacing inline styles (strict CSP: style-src 'self') ---------- */
+[hidden] { display: none !important; }
+.u-pad-32 { padding: 32px; }
+.u-text-12 { font-size: 12px; }
+.u-text-125 { font-size: 12.5px; }
+.u-stat-compact { font-size: 14px; letter-spacing: -0.3px; }
+.u-row { display: flex; gap: 10px; }
+.u-row-wrap { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.u-col-220 { width: 220px; }
+.mb-0 { margin-bottom: 0; }
+.mb-16 { margin-bottom: 16px; }
+.mb-20 { margin-bottom: 20px; }
+.mb-24 { margin-bottom: 24px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }

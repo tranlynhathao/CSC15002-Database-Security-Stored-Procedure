@@ -1,0 +1,169 @@
+name: ci
+
+on:
+  push:
+    branches: [main, security-hardening]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege by default; jobs that upload SARIF opt in to security-events: write.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, unit tests, SQL Server integration tests
+    # SQL Server Linux images are x86-64 only; GitHub's ubuntu runners are x86-64.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Unit, web-security and SQL Server integration tests
+        run: ./mvnw -B verify
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+          retention-days: 14
+
+  secret-scan:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan full history and working tree
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --config /repo/.gitleaks.toml --redact --no-banner --log-opts="--all"
+      # The report is written to a mounted directory: inside the container, --report-path /dev/stdout
+      # produced an empty file, which would have made the rule check below meaningless.
+      - name: Self-test - rules must fire on the positive fixture and stay silent on the negative one
+        run: |
+          image=zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          out="$RUNNER_TEMP/gitleaks-selftest"
+          mkdir -p "$out"
+          cp -r src/test/resources/gitleaks-fixtures "$out/positive"
+          cp -r src/test/resources/gitleaks-fixtures-negative "$out/negative"
+          scan() { # $1 fixture name; prints the exit status
+            set +e
+            docker run --rm -v "$out:/work" -v "$PWD/.gitleaks.toml:/cfg/.gitleaks.toml:ro" "$image" \
+              dir "/work/$1" --config /cfg/.gitleaks.toml --redact --no-banner \
+              --report-format json --report-path "/work/$1.json" >/dev/null 2>&1
+            echo $?
+            set -e
+          }
+          pos_status=$(scan positive)
+          pos_rules=$(jq -r '[.[].RuleID] | unique | sort | join(",")' "$out/positive.json")
+          neg_status=$(scan negative)
+          neg_count=$(jq 'length' "$out/negative.json")
+          echo "positive: exit=$pos_status rules=$pos_rules"
+          echo "negative: exit=$neg_status findings=$neg_count"
+          test "$pos_status" -eq 1
+          test "$pos_rules" = "jdbc-sqlserver-password,mssql-sa-password-env,spring-datasource-password-default,sqlcmd-inline-password"
+          test "$neg_status" -eq 0
+          test "$neg_count" -eq 0
+
+  codeql:
+    name: SAST (CodeQL, security-extended)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.language == 'java-kotlin'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}
+          queries: security-extended
+      - if: matrix.language == 'java-kotlin'
+        run: ./mvnw -B -q -DskipTests compile
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          output: sarif-results
+      - name: Gate on security-severity >= 7.0 (reviewed exceptions in .github/codeql/exceptions.json)
+        run: for f in sarif-results/*.sarif; do scripts/sarif-gate.sh "$f" .github/codeql/exceptions.json; done
+
+  dependency-scan:
+    name: Dependency vulnerabilities (OSV-Scanner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Scanning pom.xml directly only sees direct dependencies when versions come from the
+      # Spring Boot BOM; the SBOM lists every resolved runtime component.
+      - name: CycloneDX SBOM of resolved runtime dependencies
+        run: ./mvnw -B -q org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DincludeTestScope=false -DoutputFormat=json -DoutputName=sbom.cdx
+      - name: OSV-Scanner (fails on any known vulnerability not listed in osv-scanner.toml)
+        run: |
+          curl -fsSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          ./osv-scanner scan source --config osv-scanner.toml -L target/sbom.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: target/sbom.cdx.json
+          retention-days: 30
+
+  container-scan:
+    name: Container image and Dockerfile (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t dbsec-app:ci .
+      - name: Scan image (fail on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" \
+            aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            image --ignorefile /.trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 dbsec-app:ci
+      - name: Scan Dockerfile configuration
+        run: |
+          docker run --rm -v "$PWD:/src:ro" \
+            aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            config --severity HIGH,CRITICAL --exit-code 1 /src

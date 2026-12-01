@@ -1,6 +1,7 @@
 package com.lab3.dbsecurity.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
@@ -33,14 +34,18 @@ public class StudentDto {
       message = "Class ID may contain only letters, numbers, hyphens, and underscores.")
   private String malop;
 
+  @NotBlank(message = "Username is required.")
   @Size(max = 50, message = "Username must be at most 50 characters.")
-  @Pattern(regexp = "^\\S*$", message = "Username must not contain spaces.")
+  @Pattern(regexp = "^\\S+$", message = "Username must not contain spaces.")
   private String tendn;
 
-  @Pattern(
-      regexp = "^(?i:[0-9a-f]{40})?$",
-      message = "Password hash must be a 40-character SHA1 hex string.")
-  private String matkhauHash;
+  /**
+   * Plaintext password for the student account, sent over TLS and hashed with Argon2id on the
+   * server. Optional on update (blank keeps the current password). Never serialized in responses.
+   */
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  @Size(max = 128, message = "Password must be at most 128 characters.")
+  private String password;
 
   public String getMasv() {
     return masv;
@@ -66,8 +71,8 @@ public class StudentDto {
     return tendn;
   }
 
-  public String getMatkhauHash() {
-    return matkhauHash;
+  public String getPassword() {
+    return password;
   }
 
   public void setMasv(String masv) {
@@ -94,7 +99,7 @@ public class StudentDto {
     this.tendn = tendn;
   }
 
-  public void setMatkhauHash(String matkhauHash) {
-    this.matkhauHash = matkhauHash;
+  public void setPassword(String password) {
+    this.password = password;
   }
 }
