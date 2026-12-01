@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Student Management - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 4</div>
+              <div class="app-sub">Database Security</div>
             </div>
           </div>
         </div>
@@ -25,22 +25,10 @@
           <div class="manv" id="sidebarEmail"></div>
         </div>
         <nav class="sidebar-nav">
-          <div class="nav-item" onclick="window.location = '/dashboard.html'">
-            <span class="nav-item-icon">&#9632;</span>
-            Dashboard
-          </div>
-          <div class="nav-item" onclick="window.location = '/employees.html'">
-            <span class="nav-item-icon">&#9786;</span>
-            Employees
-          </div>
-          <div class="nav-item" onclick="window.location = '/classes.html'">
-            <span class="nav-item-icon">&#9776;</span>
-            Class Management
-          </div>
-          <div class="nav-item active">
-            <span class="nav-item-icon">&#9787;</span>
-            Students
-          </div>
+          <div class="nav-item" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item active" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
         </nav>
         <div class="sidebar-footer">
           <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
@@ -53,15 +41,15 @@
             <div class="page-title" id="classHeader">Students</div>
             <div class="breadcrumb" id="breadcrumb">Class Management</div>
           </div>
-          <div style="display: flex; gap: 10px">
-            <button class="btn btn-back" onclick="window.location = '/classes.html'">&larr; Back</button>
-            <button class="btn btn-primary" onclick="openAddModal()">+ Add Student</button>
+          <div class="u-row">
+            <button class="btn btn-back" data-href="/classes.html">&larr; Back</button>
+            <button class="btn btn-primary" data-action="openAddModal">+ Add Student</button>
           </div>
         </header>
 
         <div class="content-area">
           <div class="page-note">
-            You can only view, edit, delete, and enter grades for students belonging to classes you manage. Student passwords are hashed with SHA-1 in this browser before they are sent to SQL Server.
+            You can only view, edit, delete, and enter grades for students belonging to classes you manage. Student passwords are sent over HTTPS and stored only as Argon2id hashes.
           </div>
           <div class="card">
             <div class="card-header">
@@ -81,7 +69,7 @@
                 </thead>
                 <tbody id="studentTableBody">
                   <tr>
-                    <td colspan="6" class="text-center text-muted" style="padding: 32px">
+                    <td colspan="6" class="text-center text-muted u-pad-32">
                       <span class="spinner"></span>&nbsp; Loading...
                     </td>
                   </tr>
@@ -97,7 +85,7 @@
       <div class="modal">
         <div class="modal-header">
           <span class="modal-title" id="modalStudentTitle">Add New Student</span>
-          <button class="modal-close" onclick="closeModal('studentModal')">&times;</button>
+          <button class="modal-close" data-close-modal="studentModal">&times;</button>
         </div>
         <div class="modal-body">
           <div class="form-row">
@@ -134,11 +122,11 @@
               <small id="pwdNote" class="text-muted"></small>
             </label>
             <input type="password" id="formMatkhau" placeholder="Password" maxlength="100" autocomplete="new-password" />
-            <div class="field-help">The plaintext password stays in this browser only long enough to compute the SHA1 hash that is sent to SQL Server.</div>
+            <div class="field-help">At least 12 characters. Leave blank when editing to keep the current password. Stored as an Argon2id hash.</div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="closeModal('studentModal')">Cancel</button>
+          <button class="btn btn-secondary" data-close-modal="studentModal">Cancel</button>
           <button class="btn btn-primary" id="formStudentAction">Save</button>
         </div>
       </div>

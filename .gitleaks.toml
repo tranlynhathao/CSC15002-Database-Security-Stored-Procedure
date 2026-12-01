@@ -1,0 +1,40 @@
+# Gitleaks configuration: the default rule set plus rules for this stack.
+# The coursework committed a SQL Server password that is short and numeric; the default
+# entropy-based rules did not report it, so database credential shapes are matched explicitly.
+title = "dbsec gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "jdbc-sqlserver-password"
+description = "Password inside a SQL Server JDBC URL"
+regex = '''(?i)jdbc:sqlserver://[^\s"']*;\s*password\s*=\s*([^;\s"'$]{4,})'''
+secretGroup = 1
+keywords = ["jdbc:sqlserver"]
+
+[[rules]]
+id = "spring-datasource-password-default"
+description = "Hard-coded Spring datasource password or a non-empty default for its placeholder"
+regex = '''(?i)(?:spring\.datasource\.password|SPRING_DATASOURCE_PASSWORD|DB_PASSWORD)\s*[=:]\s*(?:\$\{[A-Z_]+:)?([^\s${}]{4,})'''
+secretGroup = 1
+keywords = ["datasource.password", "datasource_password", "db_password"]
+
+[[rules]]
+id = "sqlcmd-inline-password"
+description = "sqlcmd invoked with a literal password"
+regex = '''sqlcmd\b[^\n]*\s-P\s+["']?([^\s"'$]{4,})'''
+secretGroup = 1
+keywords = ["sqlcmd"]
+
+[[rules]]
+id = "mssql-sa-password-env"
+description = "Literal SQL Server sa password in an environment assignment"
+regex = '''(?i)\b(?:MSSQL_SA_PASSWORD|SA_PASSWORD)\s*[=:]\s*["']?([^\s"'${}]{6,})'''
+secretGroup = 1
+keywords = ["sa_password"]
+
+[allowlist]
+description = "Synthetic test fixtures and documentation placeholders"
+paths = ['''src/test/resources/gitleaks-fixtures/''']
+regexes = ['''<redacted>''', '''CHANGE_ME''', '''\$\(cat ''']

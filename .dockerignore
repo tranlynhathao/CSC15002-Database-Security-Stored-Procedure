@@ -1,0 +1,12 @@
+.git
+.github
+.idea
+target
+deploy
+security
+docs
+SQL-refs
+database
+*.md
+.env
+.env.*

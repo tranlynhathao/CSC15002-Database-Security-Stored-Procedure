@@ -1,101 +1,66 @@
 package com.lab3.dbsecurity.service;
 
+import com.lab3.dbsecurity.config.RequestIdFilter;
 import com.lab3.dbsecurity.dto.StudentDto;
-import com.lab3.dbsecurity.exception.BusinessException;
+import com.lab3.dbsecurity.exception.ApiException;
+import com.lab3.dbsecurity.integrity.IntegrityService;
 import com.lab3.dbsecurity.repository.StudentRepository;
-import com.lab3.dbsecurity.util.BinaryCodec;
+import com.lab3.dbsecurity.security.AuthenticatedEmployee;
+import com.lab3.dbsecurity.security.PasswordService;
 import java.util.List;
-import java.util.Locale;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+/** Students of classes the signed-in employee owns; ownership is enforced by the procedures. */
 @Service
 public class StudentService {
 
-  @Autowired private StudentRepository studentRepository;
+  private final StudentRepository students;
+  private final PasswordService passwords;
+  private final IntegrityService integrity;
 
-  public List<StudentDto> getStudentsByClass(String malop, String manv) {
-    if (malop == null || malop.isBlank()) {
-      throw new BusinessException("Class ID is required.");
-    }
-    return studentRepository.findByMalopAndManv(normalizeCode(malop), manv);
+  public StudentService(StudentRepository students, PasswordService passwords, IntegrityService integrity) {
+    this.students = students;
+    this.passwords = passwords;
+    this.integrity = integrity;
   }
 
-  public void addStudent(StudentDto dto, String manv) {
-    validateStudent(dto, true);
-    sanitizeStudent(dto);
-    studentRepository.insert(dto, decodePasswordHash(dto.getMatkhauHash(), true), manv);
+  public List<StudentDto> list(AuthenticatedEmployee actor, String malop) {
+    return students.findByClass(actor.manv(), EmployeeService.normalize(malop));
   }
 
-  public void updateStudent(StudentDto dto, String manv) {
-    validateStudent(dto, false);
-    sanitizeStudent(dto);
-    studentRepository.update(dto, decodePasswordHash(dto.getMatkhauHash(), false), manv);
+  public void create(AuthenticatedEmployee actor, String malop, StudentDto dto) {
+    normalize(dto, malop);
+    if (dto.getPassword() == null) {
+      throw ApiException.badRequest("Password is required for a new student account.");
+    }
+    passwords.validateNewPassword(dto.getPassword(), dto.getTendn());
+    students.create(actor.manv(), dto, passwords.hash(dto.getPassword()), RequestIdFilter.current());
   }
 
-  public void deleteStudent(String malop, String masv, String manv) {
-    if (malop == null || malop.isBlank()) {
-      throw new BusinessException("Class ID is required.");
+  public void update(AuthenticatedEmployee actor, String malop, String masv, StudentDto dto) {
+    dto.setMasv(masv);
+    normalize(dto, malop);
+    String hash = null;
+    if (dto.getPassword() != null) {
+      passwords.validateNewPassword(dto.getPassword(), dto.getTendn());
+      hash = passwords.hash(dto.getPassword());
     }
-    if (masv == null || masv.isBlank()) {
-      throw new BusinessException("Student ID is required.");
-    }
-    studentRepository.delete(normalizeCode(malop), normalizeCode(masv), manv);
+    students.update(actor.manv(), dto, hash, RequestIdFilter.current());
   }
 
-  private void validateStudent(StudentDto dto, boolean isNew) {
-    if (isNew && (dto.getMasv() == null || dto.getMasv().isBlank())) {
-      throw new BusinessException("Student ID is required.");
-    }
-    if (dto.getHoten() == null || dto.getHoten().isBlank()) {
-      throw new BusinessException("Full name is required.");
-    }
-    if (dto.getMalop() == null || dto.getMalop().isBlank()) {
-      throw new BusinessException("Class ID is required.");
-    }
-    if (isNew && (dto.getMatkhauHash() == null || dto.getMatkhauHash().isBlank())) {
-      throw new BusinessException("Student password hash is required when creating a new record.");
-    }
+  public void delete(AuthenticatedEmployee actor, String malop, String masv) {
+    String normalizedMasv = EmployeeService.normalize(masv);
+    students.delete(actor.manv(), EmployeeService.normalize(malop), normalizedMasv, RequestIdFilter.current());
+    // The procedure deleted the student's grades; drop their checkpoints so they are not reported missing.
+    integrity.forgetPrefix(IntegrityService.gradePrefix(normalizedMasv));
   }
 
-  private void sanitizeStudent(StudentDto dto) {
-    dto.setMasv(normalizeCode(dto.getMasv()));
-    dto.setMalop(normalizeCode(dto.getMalop()));
+  private static void normalize(StudentDto dto, String malop) {
+    dto.setMasv(EmployeeService.normalize(dto.getMasv()));
+    dto.setMalop(EmployeeService.normalize(malop));
     dto.setHoten(dto.getHoten().trim());
-    dto.setDiachi(trimToNull(dto.getDiachi()));
-    dto.setTendn(trimToNull(dto.getTendn()));
-    dto.setMatkhauHash(trimToNull(dto.getMatkhauHash()));
-  }
-
-  private String normalizeCode(String value) {
-    return value.trim().toUpperCase(Locale.ROOT);
-  }
-
-  private String trimToNull(String value) {
-    if (value == null) {
-      return null;
-    }
-    String trimmed = value.trim();
-    return trimmed.isEmpty() ? null : trimmed;
-  }
-
-  private byte[] decodePasswordHash(String hash, boolean required) {
-    String normalized = trimToNull(hash);
-    if (normalized == null) {
-      if (required) {
-        throw new BusinessException("Student password hash is required when creating a new record.");
-      }
-      return null;
-    }
-
-    try {
-      byte[] value = BinaryCodec.fromHex(normalized);
-      if (value == null || value.length == 0) {
-        throw new BusinessException("Student password hash is required.");
-      }
-      return value;
-    } catch (IllegalArgumentException ex) {
-      throw new BusinessException("Student password hash format is invalid.");
-    }
+    dto.setTendn(dto.getTendn().trim());
+    dto.setDiachi(dto.getDiachi() == null || dto.getDiachi().isBlank() ? null : dto.getDiachi().trim());
+    dto.setPassword(dto.getPassword() == null || dto.getPassword().isEmpty() ? null : dto.getPassword());
   }
 }

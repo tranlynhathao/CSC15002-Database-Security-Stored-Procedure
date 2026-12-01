@@ -1,65 +1,57 @@
 package com.lab3.dbsecurity.controller;
 
-import com.lab3.dbsecurity.dto.EmployeeCreateRequest;
-import com.lab3.dbsecurity.dto.EmployeePublicKeyUpdateRequest;
+import com.lab3.dbsecurity.dto.Requests;
+import com.lab3.dbsecurity.dto.Views;
 import com.lab3.dbsecurity.model.ApiResponse;
-import com.lab3.dbsecurity.model.Employee;
-import com.lab3.dbsecurity.security.SessionUtils;
+import com.lab3.dbsecurity.security.CurrentUser;
 import com.lab3.dbsecurity.service.EmployeeService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/employees")
 public class EmployeeController {
 
-  @Autowired private EmployeeService employeeService;
+  private final EmployeeService employeeService;
+
+  public EmployeeController(EmployeeService employeeService) {
+    this.employeeService = employeeService;
+  }
+
+  /** Any signed-in employee registers their own key; the target is always the session's employee. */
+  @PutMapping("/me/public-key")
+  public ApiResponse<Views.SignedValue> registerOwnPublicKey(@Valid @RequestBody Requests.PublicKey body) {
+    return ApiResponse.success(
+        employeeService.registerOwnPublicKey(CurrentUser.require(), body),
+        "Public key registered. Data encrypted to your previous key can no longer be decrypted with the new private key.");
+  }
 
   @GetMapping
-  public ResponseEntity<ApiResponse<List<Employee>>> list(HttpServletRequest request) {
-    SessionUtils.requireEmployee(request);
-    return ResponseEntity.ok(ApiResponse.success(employeeService.getAllEmployees()));
+  public ApiResponse<List<Views.EmployeeSummary>> list() {
+    return ApiResponse.success(employeeService.list(CurrentUser.require()));
   }
 
   @GetMapping("/{manv}")
-  public ResponseEntity<ApiResponse<Employee>> detail(
-      @PathVariable String manv, HttpServletRequest request) {
-    SessionUtils.requireEmployee(request);
-    return ResponseEntity.ok(ApiResponse.success(employeeService.getEmployee(manv)));
+  public ApiResponse<Views.EmployeeForAdmin> get(@PathVariable String manv) {
+    return ApiResponse.success(employeeService.get(CurrentUser.require(), manv));
   }
 
   @PostMapping
-  public ResponseEntity<ApiResponse<Void>> create(
-      @Valid @RequestBody EmployeeCreateRequest request, HttpServletRequest httpRequest) {
-    SessionUtils.requireEmployee(httpRequest);
-    employeeService.createEmployee(request);
-    return ResponseEntity.ok(
-        ApiResponse.ok(
-            "Employee created successfully. Salary was received as client-encrypted ciphertext and the password was received as a client-generated SHA1 hash."));
+  public ApiResponse<Void> create(@Valid @RequestBody Requests.CreateEmployee body) {
+    employeeService.create(CurrentUser.require(), body);
+    return ApiResponse.ok("Employee created. The employee must sign in and register an encryption key before a salary can be stored.");
   }
 
-  @PutMapping("/{manv}/pubkey")
-  public ResponseEntity<ApiResponse<Employee>> regenerateOwnKeyPair(
-      @PathVariable String manv,
-      @Valid @RequestBody EmployeePublicKeyUpdateRequest request,
-      HttpServletRequest httpRequest) {
-    Employee signedInEmployee = SessionUtils.requireEmployee(httpRequest);
-    Employee updatedEmployee =
-        employeeService.regenerateOwnLab04KeyPair(signedInEmployee.getManv(), manv, request);
-
-    HttpSession session = httpRequest.getSession(false);
-    if (session != null && signedInEmployee.getManv().equalsIgnoreCase(updatedEmployee.getManv())) {
-      session.setAttribute(SessionUtils.SESSION_KEY, updatedEmployee);
-    }
-
-    return ResponseEntity.ok(
-        ApiResponse.success(
-            updatedEmployee,
-            "The Lab 04 public key was updated for the signed-in employee. Existing salary/grade ciphertext encrypted with the old key must be re-encrypted if you still need to decrypt it."));
+  @PutMapping("/{manv}/salary")
+  public ApiResponse<Void> setSalary(@PathVariable String manv, @Valid @RequestBody Requests.Salary body) {
+    employeeService.setSalary(CurrentUser.require(), manv, body);
+    return ApiResponse.ok("Salary stored as ciphertext for the employee's registered key.");
   }
 }

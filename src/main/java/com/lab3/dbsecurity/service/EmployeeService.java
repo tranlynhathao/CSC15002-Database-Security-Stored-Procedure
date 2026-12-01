@@ -1,158 +1,155 @@
 package com.lab3.dbsecurity.service;
 
-import com.lab3.dbsecurity.dto.EmployeeCreateRequest;
-import com.lab3.dbsecurity.dto.EmployeePublicKeyUpdateRequest;
-import com.lab3.dbsecurity.exception.BusinessException;
-import com.lab3.dbsecurity.exception.NotFoundException;
-import com.lab3.dbsecurity.model.Employee;
+import com.lab3.dbsecurity.config.RequestIdFilter;
+import com.lab3.dbsecurity.dto.Requests;
+import com.lab3.dbsecurity.dto.Views;
+import com.lab3.dbsecurity.exception.ApiException;
+import com.lab3.dbsecurity.integrity.IntegrityService;
+import com.lab3.dbsecurity.integrity.IntegrityStatus;
 import com.lab3.dbsecurity.repository.EmployeeRepository;
-import com.lab3.dbsecurity.util.BinaryCodec;
+import com.lab3.dbsecurity.repository.EmployeeRepository.AdminRow;
+import com.lab3.dbsecurity.repository.EmployeeRepository.SelfRow;
+import com.lab3.dbsecurity.security.AuthenticatedEmployee;
+import com.lab3.dbsecurity.security.PasswordService;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
+/**
+ * Employee accounts, keys and salaries.
+ *
+ * <p>Authorization is enforced three times for administrative actions: the URL rule in
+ * SecurityConfig, {@code @PreAuthorize} here, and the role check inside the stored procedure.
+ *
+ * <p>Key custody: each employee generates their own RSA key pair in their own browser and
+ * registers only the public key. Administrators never generate or receive an employee's private
+ * key (the coursework did: the creator's browser generated and downloaded it).
+ */
 @Service
 public class EmployeeService {
 
-  @Autowired private EmployeeRepository employeeRepository;
+  private final EmployeeRepository employees;
+  private final PasswordService passwords;
+  private final IntegrityService integrity;
 
-  public List<Employee> getAllEmployees() {
-    return employeeRepository.findAll();
+  public EmployeeService(EmployeeRepository employees, PasswordService passwords, IntegrityService integrity) {
+    this.employees = employees;
+    this.passwords = passwords;
+    this.integrity = integrity;
   }
 
-  public Employee getEmployee(String manv) {
-    if (manv == null || manv.isBlank()) {
-      throw new BusinessException("Employee ID is required.");
-    }
-    Employee employee = employeeRepository.findByManv(normalizeCode(manv));
-    if (employee == null) {
-      throw new NotFoundException("Employee does not exist.");
-    }
-    return employee;
+  public Views.Me me(AuthenticatedEmployee actor) {
+    SelfRow row = loadSelf(actor);
+    return new Views.Me(
+        row.manv(), row.hoten(), row.email(), row.tendn(), row.role(), salaryView(row), publicKeyView(row));
   }
 
-  public void createEmployee(EmployeeCreateRequest request) {
-    validate(request);
+  /** The signed-in employee's own public key, only if it verifies against the trusted key ring. */
+  public String verifiedOwnPublicKey(AuthenticatedEmployee actor) {
+    SelfRow row = loadSelf(actor);
+    if (publicKeyStatus(row) != IntegrityStatus.VERIFIED) {
+      throw ApiException.conflict("Your encryption key is missing or failed verification. Register a new key on the dashboard.");
+    }
+    return row.publicKey();
+  }
 
-    byte[] encryptedSalary;
-    byte[] passwordHash;
+  public Views.SignedValue registerOwnPublicKey(AuthenticatedEmployee actor, Requests.PublicKey request) {
+    String canonical = RsaPublicKeys.canonicalize(request.publicKeyPem());
+    SelfRow row = loadSelf(actor);
+    String key = IntegrityService.pubkeyKey(actor.manv());
+    int next = integrity.nextVersion(key, row.publicKeyVersion(), actor.manv());
+    IntegrityService.Signed signed = integrity.signPublicKey(actor.manv(), next, canonical);
+    employees.setPublicKey(
+        actor.manv(), canonical, row.publicKeyVersion(), next, signed.kid(), signed.signature(), RequestIdFilter.current());
+    integrity.checkpoint(key, next);
+    return new Views.SignedValue(canonical, next, IntegrityStatus.VERIFIED);
+  }
+
+  @PreAuthorize("hasRole('ADMIN')")
+  public List<Views.EmployeeSummary> list(AuthenticatedEmployee actor) {
+    return employees.list(actor.manv());
+  }
+
+  @PreAuthorize("hasRole('ADMIN')")
+  public Views.EmployeeForAdmin get(AuthenticatedEmployee actor, String manv) {
+    AdminRow row = employees.findForAdmin(actor.manv(), normalize(manv))
+        .orElseThrow(() -> ApiException.notFound("Employee does not exist."));
+    IntegrityStatus status =
+        row.publicKey() == null
+            ? IntegrityStatus.UNSIGNED
+            : integrity.verifyPublicKey(row.manv(), row.publicKeyVersion(), row.publicKey(), row.publicKeyKid(), row.publicKeySig());
+    return new Views.EmployeeForAdmin(
+        row.manv(), row.hoten(), row.email(), row.tendn(), row.role(), row.active(), row.salaryVersion(),
+        new Views.SignedValue(row.publicKey(), row.publicKeyVersion(), status));
+  }
+
+  @PreAuthorize("hasRole('ADMIN')")
+  public void create(AuthenticatedEmployee actor, Requests.CreateEmployee request) {
+    passwords.validateNewPassword(request.initialPassword(), request.tendn());
+    employees.create(
+        actor.manv(), normalize(request.manv()), request.hoten().trim(), request.email().trim(), request.tendn().trim(),
+        request.role(), passwords.hash(request.initialPassword()), RequestIdFilter.current());
+  }
+
+  /**
+   * Stores a salary that the administrator's browser encrypted to the target employee's verified
+   * public key. The ciphertext length must match that key, which rejects ciphertext produced for a
+   * different key.
+   */
+  @PreAuthorize("hasRole('ADMIN')")
+  public void setSalary(AuthenticatedEmployee actor, String manv, Requests.Salary request) {
+    Views.EmployeeForAdmin target = get(actor, manv);
+    if (target.publicKey().integrity() != IntegrityStatus.VERIFIED) {
+      throw ApiException.conflict("The employee's encryption key is missing or failed verification.");
+    }
+    byte[] ciphertext = decodeCiphertext(request.luongEncrypted(), RsaPublicKeys.ciphertextLength(target.publicKey().value()));
+    String key = IntegrityService.salaryKey(target.manv());
+    int next = integrity.nextVersion(key, target.salaryVersion(), actor.manv());
+    IntegrityService.Signed signed = integrity.signSalary(target.manv(), next, actor.manv(), ciphertext);
+    employees.setSalary(
+        actor.manv(), target.manv(), ciphertext, target.salaryVersion(), next, signed.kid(), signed.signature(),
+        RequestIdFilter.current());
+    integrity.checkpoint(key, next);
+  }
+
+  private SelfRow loadSelf(AuthenticatedEmployee actor) {
+    return employees.findSelf(actor.manv()).orElseThrow(() -> ApiException.unauthorized("You are not signed in."));
+  }
+
+  private IntegrityStatus publicKeyStatus(SelfRow row) {
+    if (row.publicKey() == null) {
+      return IntegrityStatus.UNSIGNED;
+    }
+    return integrity.verifyPublicKey(row.manv(), row.publicKeyVersion(), row.publicKey(), row.publicKeyKid(), row.publicKeySig());
+  }
+
+  private Views.SignedValue publicKeyView(SelfRow row) {
+    return new Views.SignedValue(row.publicKey(), row.publicKeyVersion(), publicKeyStatus(row));
+  }
+
+  private Views.SignedValue salaryView(SelfRow row) {
+    IntegrityStatus status =
+        integrity.verifySalary(row.manv(), row.salaryVersion(), row.salarySetBy(), row.salary(), row.salaryKid(), row.salarySig());
+    String value = row.salary() == null ? null : Base64.getEncoder().encodeToString(row.salary());
+    return new Views.SignedValue(value, row.salaryVersion(), status);
+  }
+
+  static byte[] decodeCiphertext(String base64, int expectedLength) {
+    byte[] bytes;
     try {
-      encryptedSalary = BinaryCodec.fromBase64(request.getLuongEncrypted());
+      bytes = Base64.getDecoder().decode(base64.trim());
     } catch (IllegalArgumentException e) {
-      throw new BusinessException("Encrypted salary format is invalid.");
+      throw ApiException.badRequest("Ciphertext is not valid base64.");
     }
-
-    try {
-      passwordHash = BinaryCodec.fromHex(request.getMkHash());
-    } catch (IllegalArgumentException e) {
-      throw new BusinessException("Password hash format is invalid.");
+    if (bytes.length != expectedLength) {
+      throw ApiException.badRequest("Ciphertext does not match the registered encryption key.");
     }
-
-    if (encryptedSalary == null || encryptedSalary.length == 0) {
-      throw new BusinessException("Encrypted salary is required.");
-    }
-    if (passwordHash == null || passwordHash.length == 0) {
-      throw new BusinessException("Client-side password hash is required.");
-    }
-
-    request.setManv(normalizeCode(request.getManv()));
-    request.setHoten(request.getHoten().trim());
-    request.setEmail(request.getEmail().trim());
-    request.setTendn(request.getTendn().trim());
-    request.setPub(request.getPub().trim());
-
-    employeeRepository.insert(request, encryptedSalary, passwordHash);
+    return bytes;
   }
 
-  public Employee regenerateOwnLab04KeyPair(
-      String signedInManv, String targetManv, EmployeePublicKeyUpdateRequest request) {
-    String normalizedSignedInManv = normalizeCode(signedInManv);
-    String normalizedTargetManv = normalizeCode(targetManv);
-
-    if (!normalizedSignedInManv.equals(normalizedTargetManv)) {
-      throw new BusinessException(
-          "You may only regenerate the Lab 04 RSA key pair for the signed-in employee.");
-    }
-
-    validatePublicKeyUpdate(request);
-
-    Employee existingEmployee = employeeRepository.findByManv(normalizedTargetManv);
-    if (existingEmployee == null) {
-      throw new NotFoundException("Employee does not exist.");
-    }
-
-    String normalizedPublicKey = normalizePublicKeyPem(request.getPub());
-    employeeRepository.updatePublicKey(normalizedTargetManv, normalizedPublicKey);
-    return getEmployee(normalizedTargetManv);
-  }
-
-  private void validate(EmployeeCreateRequest request) {
-    if (request.getManv() == null || request.getManv().isBlank()) {
-      throw new BusinessException("Employee ID is required.");
-    }
-    if (request.getHoten() == null || request.getHoten().isBlank()) {
-      throw new BusinessException("Full name is required.");
-    }
-    if (request.getEmail() == null || request.getEmail().isBlank()) {
-      throw new BusinessException("Email is required.");
-    }
-    if (request.getTendn() == null || request.getTendn().isBlank()) {
-      throw new BusinessException("Username is required.");
-    }
-    if (request.getMkHash() == null || request.getMkHash().isBlank()) {
-      throw new BusinessException("Client-side password hash is required.");
-    }
-    if (request.getLuongEncrypted() == null || request.getLuongEncrypted().isBlank()) {
-      throw new BusinessException("Encrypted salary is required.");
-    }
-    if (request.getPub() == null || request.getPub().isBlank()) {
-      throw new BusinessException("Public key is required.");
-    }
-
-    String normalizedPublicKey = normalizePublicKeyPem(request.getPub());
-    if (!normalizedPublicKey.contains("-----BEGIN PUBLIC KEY-----")
-        || !normalizedPublicKey.contains("-----END PUBLIC KEY-----")) {
-      throw new BusinessException(
-          "Public key must be a full RSA public key PEM generated by the Lab 04 client.");
-    }
-    if (normalizedPublicKey.length() < 100) {
-      throw new BusinessException(
-          "Public key is invalid or truncated. Run the PUBKEY migration and generate a new client-side key pair.");
-    }
-  }
-
-  private void validatePublicKeyUpdate(EmployeePublicKeyUpdateRequest request) {
-    if (request == null || request.getPub() == null || request.getPub().isBlank()) {
-      throw new BusinessException("Public key is required.");
-    }
-
-    String normalized = normalizePublicKeyPem(request.getPub());
-    if (!normalized.contains("-----BEGIN PUBLIC KEY-----")
-        || !normalized.contains("-----END PUBLIC KEY-----")) {
-      throw new BusinessException(
-          "Public key must be a full RSA public key PEM generated by the Lab 04 client.");
-    }
-
-    if (normalized.length() < 100) {
-      throw new BusinessException(
-          "Public key is invalid or truncated. Run the PUBKEY migration and generate a new client-side key pair.");
-    }
-  }
-
-  private String normalizeCode(String value) {
-    return value.trim().toUpperCase(Locale.ROOT);
-  }
-
-  private String normalizePublicKeyPem(String value) {
-    return value
-        .trim()
-        .replace("\uFEFF", "")
-        .replace("\\r\\n", "\n")
-        .replace("\\n", "\n")
-        .replace("\\r", "\n")
-        .replace("\r\n", "\n")
-        .replace('\r', '\n')
-        .replace("\n", "");
+  static String normalize(String code) {
+    return code.trim().toUpperCase(Locale.ROOT);
   }
 }

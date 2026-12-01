@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Grade Entry - Grade Manager</title>
-    <link rel="stylesheet" href="/assets/css/main.css?v=4" />
+    <link rel="stylesheet" href="/assets/css/main.css?v=5" />
   </head>
   <body>
     <div class="app-shell">
@@ -14,7 +14,7 @@
             <div class="sidebar-logo-icon">GM</div>
             <div class="sidebar-logo-text">
               <div class="app-name">Grade Manager</div>
-              <div class="app-sub">CSC15002 · Lab 4</div>
+              <div class="app-sub">Database Security</div>
             </div>
           </div>
         </div>
@@ -25,26 +25,10 @@
           <div class="manv" id="sidebarEmail"></div>
         </div>
         <nav class="sidebar-nav">
-          <div class="nav-item" onclick="window.location = '/dashboard.html'">
-            <span class="nav-item-icon">&#9632;</span>
-            Dashboard
-          </div>
-          <div class="nav-item" onclick="window.location = '/employees.html'">
-            <span class="nav-item-icon">&#9786;</span>
-            Employees
-          </div>
-          <div class="nav-item" onclick="window.location = '/classes.html'">
-            <span class="nav-item-icon">&#9776;</span>
-            Class Management
-          </div>
-          <div class="nav-item" onclick="window.location = '/students.html'">
-            <span class="nav-item-icon">&#9787;</span>
-            Students
-          </div>
-          <div class="nav-item active">
-            <span class="nav-item-icon">&#9998;</span>
-            Grade Entry
-          </div>
+          <div class="nav-item" data-href="/dashboard.html"><span class="nav-item-icon">&#9632;</span>Dashboard</div>
+          <div class="nav-item active" data-href="/classes.html"><span class="nav-item-icon">&#9776;</span>Class Management</div>
+          <div class="nav-item" data-href="/employees.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9786;</span>Employees</div>
+          <div class="nav-item" data-href="/audit.html" data-requires-role="ADMIN" hidden><span class="nav-item-icon">&#9998;</span>Audit Log</div>
         </nav>
         <div class="sidebar-footer">
           <button class="btn btn-secondary btn-sm btn-block" data-action="logout">&larr; Sign out</button>
@@ -59,11 +43,11 @@
               Class Management &gt; Students &gt; Grade Entry
             </div>
           </div>
-          <div style="display: flex; gap: 10px">
-            <button class="btn btn-back" onclick="window.location = '/students.html'">
+          <div class="u-row">
+            <button class="btn btn-back" data-href="/students.html">
               &larr; Back
             </button>
-            <button class="btn btn-primary" onclick="openGradeModal()">
+            <button class="btn btn-primary" data-action="openGradeModal">
               + Enter Grade
             </button>
           </div>
@@ -93,7 +77,7 @@
                 </thead>
                 <tbody id="gradeTableBody">
                   <tr>
-                    <td colspan="4" class="text-center text-muted" style="padding: 32px">
+                    <td colspan="4" class="text-center text-muted u-pad-32">
                       <span class="spinner"></span>&nbsp; Loading...
                     </td>
                   </tr>
@@ -109,12 +93,12 @@
       <div class="modal">
         <div class="modal-header">
           <span class="modal-title" id="modalTitle">Enter Exam Grade</span>
-          <button class="modal-close" onclick="closeModal('gradeModal')">&times;</button>
+          <button class="modal-close" data-close-modal="gradeModal">&times;</button>
         </div>
         <input type="hidden" id="editGradeId" value="" />
         <div class="modal-body">
-          <div class="crypto-note" style="margin-bottom: 16px">
-            <span id="cryptoNote" style="font-size: 12.5px">The exam grade and its row context will be encrypted before they are sent to SQL Server.</span>
+          <div class="crypto-note mb-16">
+            <span id="cryptoNote" class="u-text-125">The exam grade and its row context will be encrypted before they are sent to SQL Server.</span>
           </div>
 
           <div class="form-group">
@@ -131,7 +115,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="closeModal('gradeModal')">Cancel</button>
+          <button class="btn btn-secondary" data-close-modal="gradeModal">Cancel</button>
           <button class="btn btn-success" id="formGradeAction">Encrypt and Save</button>
         </div>
       </div>

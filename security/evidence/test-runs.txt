@@ -1,0 +1,26 @@
+# Test run summaries - 2026-12-01 (macOS arm64, SQL Server 2022 CU20 amd64 under emulation)
+## ./mvnw -B verify (full run)
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.112 s -- in com.lab3.dbsecurity.dto.DtoValidationTest
+argon2id m=19MiB t=2 p=1: hash=462 ms verify=551 ms
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.79 s -- in com.lab3.dbsecurity.security.PasswordServiceTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.525 s -- in com.lab3.dbsecurity.security.LoginThrottleTest
+Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.84 s -- in com.lab3.dbsecurity.web.CsrfCookieTest
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.56 s -- in com.lab3.dbsecurity.web.WebSecurityTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.097 s -- in com.lab3.dbsecurity.web.StaticSourcePolicyTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.675 s -- in com.lab3.dbsecurity.integrity.IntegrityServiceTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.623 s -- in com.lab3.dbsecurity.integrity.RecordSignerTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.275 s -- in com.lab3.dbsecurity.service.RsaPublicKeysTest
+Tests run: 56, Failures: 0, Errors: 0, Skipped: 0
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 296.9 s -- in com.lab3.dbsecurity.it.AuditAndTransportIT
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 84.67 s -- in com.lab3.dbsecurity.it.IntegrityIT
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 20.39 s -- in com.lab3.dbsecurity.it.AuthorizationIT
+self-grant response: Cannot grant, deny, or revoke permissions to sa, dbo, entity owner, information_schema, sys, or yourself.
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.82 s -- in com.lab3.dbsecurity.it.DatabasePermissionsIT
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 27.38 s -- in com.lab3.dbsecurity.it.AuthenticationIT
+Tests run: 50, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+
+## AuthenticationIT rerun after correcting the timing test
+login timing unknown=1491 ms, existing-name=2155 ms, ratio=1.44
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 978.4 s -- in com.lab3.dbsecurity.it.AuthenticationIT
+BUILD SUCCESS
