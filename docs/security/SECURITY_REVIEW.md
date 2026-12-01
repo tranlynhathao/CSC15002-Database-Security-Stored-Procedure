@@ -194,7 +194,7 @@ Two defence-in-depth observations are also recorded: H1, an unescaped `innerHTML
 Whether any of these is exploitable through this application was **not** assessed. The finding is "known-vulnerable components", not "exploitable vulnerability".
 
 **Remediation.**
-- Spring Boot 4.1.3, which brings Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27, Jackson 3.1.8 and mssql-jdbc 13.4.0. Also BouncyCastle 1.87.
+- Spring Boot 4.1.3 at the time of the review (Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27, Jackson 3.1.8, mssql-jdbc 13.4.0), since updated by Dependabot to 4.2.0 (Spring Framework 7.1.0, Spring Security 7.2.0, mssql-jdbc 13.6.2) with the full suite and OSV-Scanner passing on CI. Also BouncyCastle 1.87.
 - The same SBOM method on the hardened build (61 runtime components) reports 0. That is 86 known vulnerabilities no longer present in the dependency set; it is **not** 86 individually fixed CVEs and says nothing about vulnerabilities not yet published. Scanning `pom.xml` directly saw only 11 direct packages, which would have produced a misleading clean result, so CI scans the SBOM.
 - Dependabot is configured for Maven, Actions and Docker.
 

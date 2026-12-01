@@ -10,7 +10,7 @@ Recorded on 2026-12-01 on branch `security-hardening`. The final local run cover
 | JDK | Amazon Corretto 21.0.12 |
 | Docker | OrbStack, Docker Engine 29.8.2, linux/arm64 |
 | SQL Server | `mcr.microsoft.com/mssql/server:2022-CU20-ubuntu-22.04` (`sha256:7c29dfba…66f8`), **amd64 under Rosetta emulation** |
-| Spring Boot | 4.1.3 (Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27) |
+| Spring Boot | 4.1.3 (Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27) ; later updated to 4.2.0, see [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md#updates-after-acceptance) |
 | Testcontainers | 2.0.5 |
 
 > **Local versus CI.** Microsoft supports SQL Server Linux containers on x86-64 hosts only. The local SQL Server results below were produced under emulation on arm64. The supported run is GitHub Actions run [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) on commit `fbcd7d6` (ubuntu-24.04, x64): **56/56 unit and web tests and 52/52 SQL Server integration tests, 0 skipped**, with SQL Server 2022 CU20 running natively. See [CI_SECURITY.md](CI_SECURITY.md#actual-ci-runs).

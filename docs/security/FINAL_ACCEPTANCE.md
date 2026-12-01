@@ -37,3 +37,10 @@ Statuses: **PASS**, **PARTIAL**, **FAIL**, **BLOCKED**, **NOT RUN**. Each applie
 ## Overall
 
 **READY WITH DOCUMENTED LIMITATIONS.** The hardened build is demonstrable and verified on supported CI. Credential revocation (F8) and an independent review are still outstanding, and the residual risks above apply.
+
+## Updates after acceptance
+
+| Date | Change | Verification |
+|---|---|---|
+| 2026-12-01 | Dependabot PRs: #6 Maven wrapper 3.9.12 → 3.10.2 (merged); #7 Spring Boot 4.1.3 → 4.2.0 (merged; Spring Security 7.2.0, Spring Framework 7.1.0, mssql-jdbc 13.6.2, Tomcat 11.0.27 unchanged); #5 build JDK 21 → 25 (closed: the build stage stays on the runtime's Java LTS) | PR CI: 56/56 unit/web and 52/52 SQL Server integration tests, OSV-Scanner on 61 components with no issues. Two jobs first failed with Maven Central HTTP 429 and passed on rerun |
+

@@ -25,7 +25,7 @@ The review confirmed eleven weaknesses in the original build. Eight were reprodu
 | F6 | Any employee could create employees; no database least privilege | High | ADMIN/STAFF roles checked in three layers; runtime login limited to EXECUTE on 25 procedures |
 | F7 | No CSP or security headers; private key PEM in `sessionStorage` | Medium | Strict CSP, no inline code; non-extractable keys in IndexedDB; CSRF tokens |
 | F8 | SQL Server credential committed to the public repository | High | Removed, externalised, custom secret scanning. **Revocation by the account owner is still open.** |
-| F9 | End-of-life Spring Boot 3.2.5; 86 known vulnerabilities (87 OSV records) in 12 runtime packages | High | Spring Boot 4.1.3; 0 known vulnerabilities in the 61 resolved runtime components (OSV, same SBOM method) |
+| F9 | End-of-life Spring Boot 3.2.5; 86 known vulnerabilities (87 OSV records) in 12 runtime packages | High | Spring Boot 4.2.0 (kept current by Dependabot); 0 known vulnerabilities in the 61 resolved runtime components (OSV, same SBOM method) |
 | F10 | Stored XSS through inline `onclick` building, which could read the private key | Medium | No inline handlers; data attributes; CSP |
 | F11 | `trustServerCertificate=true` on the database connection | Medium | Validated TLS 1.2, forced encryption |
 
@@ -92,7 +92,7 @@ SQL Server is not published on any port. See [DEPLOYMENT_SECURITY.md](docs/secur
 
 ### Run in GitHub Codespaces
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/tranlynhathao/CSC15002-Database-Security-Stored-Procedure?ref=security-hardening)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/tranlynhathao/CSC15002-Database-Security-Stored-Procedure)
 
 The same deployment runs in a codespace on x86-64 under the viewer's own GitHub account; nothing is hosted publicly. Steps and security notes: [CODESPACES.md](docs/security/CODESPACES.md).
 
