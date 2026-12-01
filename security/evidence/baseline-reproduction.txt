@@ -1,0 +1,48 @@
+# Baseline reproduction (commit 9016f28) - 2026-12-01T04:30:41Z
+# Environment: macOS arm64; SQL Server 2022 CU20 amd64 image under Rosetta (OrbStack) - unsupported by Microsoft, local reproduction only; synthetic data.
+
+
+===== F3 anonymous /api/db-check (no session cookie) =====
+{"success":true,"data":{"currentDb":"QLSVNhom","loginName":"sa","accessibleDatabases":["master","model","msdb","QLSVNhom","tempdb"]},"message":"Connected to SQL Server successfully."}
+HTTP 200
+
+===== F2 login error for unknown user vs wrong password =====
+unknown user  -> HTTP 400 {"success":false,"data":null,"message":"Username does not exist."}
+wrong password-> HTTP 400 {"success":false,"data":null,"message":"Password is incorrect."}
+
+===== F4 25 consecutive failed logins, then the correct password =====
+failed attempts: 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 400 
+correct password right after: HTTP 200
+
+===== F5 pass-the-hash: log in with the stored MATKHAU bytes, password unknown =====
+DBA read stored digest (first 8 hex): 3AFBD9D7...
+login as bellaMorgan with the digest only -> HTTP 200 {"success":true,"message":"Sign-in successful.","manv":"NV002"}
+
+===== F6 ordinary employee NV001 creates a new employee and lists all employees =====
+{"success":true,"message":"Employee created successfully. Salary was received as client-encrypted ciphertext and the password was received as a client-generated SHA1 hash."}
+[{"manv":"NV001","tendn":"andrewCarter","pubkeyPrefix":"-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhk"},{"manv":"NV002","tendn":"bellaMorgan","pubkeyPrefix":"-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhk"},{"manv":"NV900","tendn":"synthLecturer","pubkeyPrefix":"-----BEGIN PUBLIC KEY-----MIIBIjANBgkqhk"}]
+
+===== Setup: the legitimate lecturer NV900 records grade 4.5 for SVX01/HP001 =====
+{"success":true,"message":"Class created successfully."}
+{"success":true,"message":"Student created successfully."}
+{"success":true}
+
+===== F1 DBA forges a grade using only the public key stored in the same database =====
+lecturer's browser, with the lecturer's own private key, evaluates the stored row:
+{"decryptedPayload":{"masv":"SVX01","mahp":"HP001","manv":"NV900","diemthi":"10"},"browserResult":{"status":"ok","score":"10"}}
+
+===== F1 DBA substitutes the lecturer's public key (future grades encrypt to the attacker) =====
+lecturer RSA spki sha256 prefix: b7e5ad2fb4630116
+spki served by /api/auth/me: bc83ebd1ccc2294c (attacker spki: bc83ebd1ccc2294c)
+
+===== F7 response headers for /login.html and /api/auth/me =====
+HTTP/1.1 200 
+HTTP/1.1 200 
+(only the lines above were present among CSP / nosniff / frame / referrer / HSTS headers)
+
+===== F10 stored XSS via inline onclick (headless Chromium, isolated context) =====
+setup: security/repro/baseline/xss_setup.sh (synthetic NV901 / LX02 / SVX02; DBA writes payload into SINHVIEN.HOTEN)
+lecturer session: signed in, private key stored by the app's own CryptoLab4.storePrivateKey
+sessionStorage keys: ["LAB4_PRIVATE_KEY::NV901","selectedMalop","selectedTenlop"]  JSON length: 2025
+action: click "Edit" on SVX02 in /students.html
+result: document.title === "2025"  (payload evaluated: document.title = JSON.stringify(sessionStorage).length)
