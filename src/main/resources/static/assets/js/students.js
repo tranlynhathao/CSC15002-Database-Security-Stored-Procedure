@@ -66,16 +66,16 @@ function renderStudents(students) {
           <td>${student.diachi ? escapeHtml(student.diachi) : '<span class="text-muted">-</span>'}</td>
           <td>${student.tendn ? escapeHtml(student.tendn) : '<span class="text-muted">-</span>'}</td>
           <td class="actions">
-            <button class="btn btn-sm btn-success"
-                    onclick="goGrades('${encodeURIComponent(student.masv)}', '${encodeURIComponent(student.hoten)}')">
+            <button class="btn btn-sm btn-success" data-action="goGrades"
+                    data-masv="${escapeHtml(student.masv)}" data-hoten="${escapeHtml(student.hoten)}">
               Enter Grades
             </button>
-            <button class="btn btn-sm btn-secondary"
-                    onclick="editStudent('${encodeURIComponent(JSON.stringify(student))}')">
+            <button class="btn btn-sm btn-secondary" data-action="editStudent"
+                    data-student="${escapeHtml(encodeURIComponent(JSON.stringify(student)))}">
               Edit
             </button>
-            <button class="btn btn-sm btn-danger"
-                    onclick="deleteStudent('${encodeURIComponent(student.masv)}', '${encodeURIComponent(student.hoten)}')">
+            <button class="btn btn-sm btn-danger" data-action="deleteStudent"
+                    data-masv="${escapeHtml(student.masv)}" data-hoten="${escapeHtml(student.hoten)}">
               Delete
             </button>
           </td>
@@ -187,8 +187,8 @@ function validateStudentForm() {
   if (!editingStudentId && !payload.passwordPlain) {
     setFieldError(passwordField, "Password is required when creating a new student.");
     hasError = true;
-  } else if (payload.passwordPlain && payload.passwordPlain.length < 6) {
-    setFieldError(passwordField, "Password must be at least 6 characters long.");
+  } else if (payload.passwordPlain && payload.passwordPlain.length < 12) {
+    setFieldError(passwordField, "Password must be at least 12 characters long.");
     hasError = true;
   }
 
@@ -227,7 +227,7 @@ function wireModal() {
     try {
       const requestBody = {
         ...payload,
-        matkhauHash: payload.passwordPlain ? await CryptoLab4.sha1Hex(payload.passwordPlain) : null,
+        password: payload.passwordPlain || null,
       };
       delete requestBody.passwordPlain;
 
@@ -257,7 +257,10 @@ function wireModal() {
   });
 }
 
-window.openAddModal = openAddModal;
-window.editStudent = editStudent;
-window.deleteStudent = deleteStudent;
-window.goGrades = goGrades;
+// Values come from data-* attributes (HTML-escaped), never from inline JavaScript strings.
+registerActions({
+  openAddModal,
+  goGrades: (d) => goGrades(encodeURIComponent(d.masv), encodeURIComponent(d.hoten)),
+  editStudent: (d) => editStudent(d.student),
+  deleteStudent: (d) => deleteStudent(encodeURIComponent(d.masv), encodeURIComponent(d.hoten)),
+});

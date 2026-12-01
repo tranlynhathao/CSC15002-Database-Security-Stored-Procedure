@@ -1,6 +1,13 @@
 const API_BASE = "";
 
+// Double-submit CSRF: the server sets the XSRF-TOKEN cookie; state-changing requests echo it.
+function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function request(url, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
   const headers = {
     Accept: "application/json",
     ...(options.headers || {}),
@@ -9,22 +16,23 @@ async function request(url, options = {}) {
   if (options.body != null && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const token = csrfToken();
+    if (token) headers["X-XSRF-TOKEN"] = token;
+  }
 
   const response = await fetch(API_BASE + url, {
     credentials: "same-origin",
     ...options,
+    method,
     headers,
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && !url.startsWith("/api/auth/login")) {
     if (!window.location.pathname.endsWith("/login.html")) {
       window.location.href = "/login.html";
     }
-    return { success: false, data: null, message: "The current session has expired. Please sign in again." };
-  }
-
-  if (response.status === 204) {
-    return { success: true, data: null, message: null };
+    return { success: false, data: null, message: "The current session has expired. Please sign in again.", status: 401 };
   }
 
   let body;
@@ -33,7 +41,7 @@ async function request(url, options = {}) {
   } catch {
     throw new Error("Invalid server response.");
   }
-
+  body.status = response.status;
   return body;
 }
 
@@ -61,10 +69,14 @@ function showToast(message, type = "info", duration = 3000) {
   toast.className = `toast toast-${type}`;
   const icon = { success: "OK", error: "ERR", info: "INFO", warn: "WARN" }[type] || "INFO";
 
-  toast.innerHTML = `
-    <div class="toast-icon">${icon}</div>
-    <div class="toast-message">${message}</div>
-  `;
+  // Messages may originate from the server; render them as text, never as HTML.
+  const iconNode = document.createElement("div");
+  iconNode.className = "toast-icon";
+  iconNode.textContent = icon;
+  const messageNode = document.createElement("div");
+  messageNode.className = "toast-message";
+  messageNode.textContent = String(message ?? "");
+  toast.append(iconNode, messageNode);
 
   container.appendChild(toast);
   requestAnimationFrame(() => toast.classList.add("show"));
@@ -188,3 +200,32 @@ window.formatDate = formatDate;
 window.escapeHtml = escapeHtml;
 window.clearFieldErrors = clearFieldErrors;
 window.setFieldError = setFieldError;
+
+// ---------- event delegation (no inline handlers: the CSP blocks them) ----------
+const pageActions = {};
+
+function registerActions(actions) {
+  Object.assign(pageActions, actions);
+}
+
+document.addEventListener("click", (event) => {
+  const nav = event.target.closest("[data-href]");
+  if (nav) {
+    const target = nav.dataset.href;
+    if (target.startsWith("/") && !target.startsWith("//")) window.location.href = target;
+    return;
+  }
+  const closer = event.target.closest("[data-close-modal]");
+  if (closer) {
+    closeModal(closer.dataset.closeModal);
+    return;
+  }
+  const actionElement = event.target.closest("[data-action]");
+  const handler = actionElement && pageActions[actionElement.dataset.action];
+  if (handler) {
+    event.preventDefault();
+    handler(actionElement.dataset, actionElement);
+  }
+});
+
+window.registerActions = registerActions;

@@ -1,106 +1,118 @@
-window.addEventListener("DOMContentLoaded", async () => {
-  const employee = await requireAuth();
-  if (!employee) return;
+let me = null;
 
-  wireKeyActions(employee);
-  await loadDashboard(employee);
-});
+function integrityBadge(status) {
+  const span = document.createElement("span");
+  span.className = `badge ${status === "VERIFIED" ? "badge-success" : status === "UNSIGNED" ? "badge-neutral" : "badge-danger"}`;
+  span.textContent = status;
+  return span;
+}
 
-async function loadDashboard(employee) {
+function setCell(id, ...nodes) {
+  const cell = document.getElementById(id);
+  cell.replaceChildren(...nodes.map((node) => (typeof node === "string" ? document.createTextNode(node) : node)));
+}
+
+async function render() {
+  me = await requireAuth();
+  if (!me) return;
+
+  setCell("infoManv", me.manv);
+  setCell("infoHoten", me.hoten || "-");
+  setCell("infoEmail", me.email || "-");
+  setCell("infoTendn", me.tendn || "-");
+  setCell("infoRole", me.role);
+
+  const key = me.publicKey;
+  if (!key?.value) {
+    setCell("infoPubkey", integrityBadge("UNSIGNED"), " No key registered. Generate one below.");
+  } else {
+    setCell("infoPubkey", integrityBadge(key.integrity), ` version ${key.version}`);
+  }
+
+  const hasKey = key?.value ? await DbsecCrypto.hasKeyFor(me.manv, key.value) : false;
+  setCell("infoKeyState", hasKey ? "Available (non-extractable)" : "Not available in this browser");
+
+  const salary = me.salary;
+  if (!salary?.value) {
+    setCell("infoLuong", "Not set");
+  } else if (salary.integrity !== "VERIFIED") {
+    setCell("infoLuong", integrityBadge(salary.integrity), " The stored salary failed verification and is not shown.");
+  } else if (!hasKey) {
+    setCell("infoLuong", integrityBadge("VERIFIED"), " Encrypted. Import your private key to view it.");
+  } else {
+    try {
+      const plaintext = await DbsecCrypto.decryptFor(me.manv, key.value, salary.value);
+      const amount = Number(plaintext);
+      setCell("infoLuong", integrityBadge("VERIFIED"), ` ${Number.isFinite(amount) ? amount.toLocaleString("en-US") + " VND" : plaintext}`);
+    } catch {
+      setCell("infoLuong", integrityBadge("VERIFIED"), " Encrypted to a different key than the one in this browser.");
+    }
+  }
+}
+
+async function generateKey() {
+  if (me.publicKey?.value && !confirmAction("Replace your encryption key? Data encrypted to the current key will not be decryptable with the new key.")) {
+    return;
+  }
   showLoading();
   try {
-    const [classesResponse, coursesResponse] = await Promise.all([api.get("/api/classes"), api.get("/api/courses")]);
-
-    const classes = classesResponse?.success ? classesResponse.data || [] : [];
-    const courses = coursesResponse?.success ? coursesResponse.data || [] : [];
-    const totalStudents = classes.reduce((sum, item) => sum + (item.soSinhVien || 0), 0);
-    const publicKeyState = await CryptoLab4.inspectEmployeePublicKey(employee.pubkey);
-    const hasPrivateKey = publicKeyState.valid
-      ? await CryptoLab4.hasPrivateKeyForEmployee(employee.manv, employee.pubkey)
-      : false;
-    const decryptedSalary = publicKeyState.valid
-      ? await CryptoLab4.tryDecryptForEmployee(
-          employee.manv,
-          employee.pubkey,
-          employee.luongEncrypted,
-        )
-      : null;
-
-    document.getElementById("statClassCount").textContent = classes.length;
-    document.getElementById("statStudentTotal").textContent = totalStudents;
-    document.getElementById("statCourseCount").textContent = courses.length;
-    document.getElementById("statPubkey").textContent = publicKeyState.valid
-      ? hasPrivateKey
-        ? "Private key available"
-        : "Private key missing"
-      : "Public key invalid";
-
-    document.getElementById("infoManv").textContent = employee.manv || "-";
-    document.getElementById("infoHoten").textContent = employee.hoten || "-";
-    document.getElementById("infoEmail").textContent = employee.email || "-";
-    document.getElementById("infoLuong").textContent = decryptedSalary
-      ? CryptoLab4.formatMoneyFromPlaintext(decryptedSalary)
-      : publicKeyState.valid
-        ? "Encrypted - private key unavailable on this browser"
-        : "Encrypted - employee public key invalid";
-    document.getElementById("infoTendn").textContent = employee.tendn || "-";
-    document.getElementById("infoPubkey").textContent = employee.pubkey ? `${employee.pubkey.slice(0, 80)}...` : "-";
-    document.getElementById("infoKeyState").textContent = publicKeyState.valid
-      ? hasPrivateKey
-        ? "The matching private key is available only in the current browser session."
-        : "The matching private key is not available in the current browser session, so client-side decryption is unavailable."
-      : `${publicKeyState.message} Open Employee Management and regenerate the Lab 04 RSA key pair for this employee.`;
-    document.getElementById("btnExportCurrentKey").disabled = !hasPrivateKey;
-    document.getElementById("btnClearCurrentKey").disabled = !hasPrivateKey;
-  } catch {
-    showToast("Unable to load dashboard data.", "error");
+    const { publicPem, backupPem } = await DbsecCrypto.generateKeyPair(me.manv);
+    const response = await api.put("/api/employees/me/public-key", { publicKeyPem: publicPem });
+    if (!response?.success) {
+      await DbsecCrypto.forgetKey(me.manv);
+      showToast(response?.message || "The key could not be registered.", "error", 5000);
+      return;
+    }
+    DbsecCrypto.downloadBackup(me.manv, backupPem);
+    showToast("Key registered. Keep the downloaded private key backup somewhere safe.", "success", 5000);
+    await render();
+  } catch (error) {
+    showToast(error?.message || "Key generation failed.", "error", 5000);
   } finally {
     hideLoading();
   }
 }
 
-function wireKeyActions(employee) {
-  const exportButton = document.getElementById("btnExportCurrentKey");
-  const importButton = document.getElementById("btnImportCurrentKey");
-  const clearButton = document.getElementById("btnClearCurrentKey");
-  const fileInput = document.getElementById("currentKeyFileInput");
-
-  exportButton?.addEventListener("click", () => {
-    const record = CryptoLab4.getPrivateKeyRecord(employee.manv);
-    if (!record?.privatePem) {
-      showToast("No private key is available in this session for the current employee.", "warn");
-      return;
-    }
-    CryptoLab4.downloadPrivateKey(employee.manv, record.privatePem);
-  });
-
-  importButton?.addEventListener("click", () => {
-    fileInput?.click();
-  });
-
-  fileInput?.addEventListener("change", async (event) => {
-    const [file] = Array.from(event.target.files || []);
-    if (!file) {
-      return;
-    }
-
-    showLoading();
-    try {
-      const pem = await file.text();
-      await CryptoLab4.importPrivateKeyForEmployee(employee.manv, employee.pubkey, pem);
-      showToast("Private key imported into the current browser session.", "success");
-      await loadDashboard(employee);
-    } catch (error) {
-      showToast(error?.message || "Unable to import the selected private key.", "error", 4500);
-    } finally {
-      event.target.value = "";
-      hideLoading();
-    }
-  });
-
-  clearButton?.addEventListener("click", async () => {
-    CryptoLab4.clearPrivateKeyForEmployee(employee.manv);
-    showToast("The current employee private key was removed from this browser session.", "info");
-    await loadDashboard(employee);
-  });
+function importKey() {
+  if (!me.publicKey?.value || me.publicKey.integrity !== "VERIFIED") {
+    showToast("Register a verified public key first.", "warn");
+    return;
+  }
+  document.getElementById("keyFileInput").click();
 }
+
+async function onKeyFileSelected(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    await DbsecCrypto.importPrivateKey(me.manv, await file.text(), me.publicKey.value);
+    showToast("Private key imported as a non-extractable key.", "success");
+    await render();
+  } catch (error) {
+    showToast(error?.message || "The private key could not be imported.", "error", 5000);
+  }
+}
+
+async function forgetKey() {
+  await DbsecCrypto.forgetKey(me.manv);
+  showToast("The private key was removed from this browser.", "info");
+  await render();
+}
+
+async function onPasswordSubmit(event) {
+  event.preventDefault();
+  const currentPassword = document.getElementById("currentPassword").value;
+  const newPassword = document.getElementById("newPassword").value;
+  const response = await api.post("/api/auth/password", { currentPassword, newPassword });
+  showToast(response?.message || "Password change failed.", response?.success ? "success" : "error", 4500);
+  if (response?.success) event.target.reset();
+}
+
+registerActions({ generateKey, importKey, forgetKey });
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("keyFileInput").addEventListener("change", onKeyFileSelected);
+  document.getElementById("passwordForm").addEventListener("submit", onPasswordSubmit);
+  render().catch(() => showToast("Unable to load dashboard data.", "error"));
+});
