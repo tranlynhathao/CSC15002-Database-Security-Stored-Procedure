@@ -52,3 +52,4 @@ var/
 *.pfx
 *.jks
 !src/test/resources/**/*.pem
+deploy/ledger-digests/
