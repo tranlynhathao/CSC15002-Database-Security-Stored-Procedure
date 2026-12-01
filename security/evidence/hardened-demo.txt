@@ -1,0 +1,95 @@
+# Hardened build demonstration - 2026-12-01T06:21:08Z
+# Environment: docker compose on macOS arm64 (OrbStack); SQL Server 2022 CU20 amd64 under Rosetta (unsupported by Microsoft; local only); synthetic data.
+# Command: scripts/dev-setup.sh && docker compose up -d --build && security/demo/demo.sh
+
+===== Setup: administrator creates two synthetic staff accounts =====
+{"success":true,"message":"Employee created. The employee must sign in and register an encryption key before a salary can be stored."}
+{"success":true,"integrity":"VERIFIED"}
+{"success":true,"message":"Employee created. The employee must sign in and register an encryption key before a salary can be stored."}
+{"success":true,"integrity":"VERIFIED"}
+{"success":true}
+{"success":true}
+{"success":true,"integrity":"VERIFIED","version":1}
+
+===== 1-2. Staff B tries privileged and cross-owner actions: rejected =====
+B creates an ADMIN account:
+HTTP 403
+B lists the employee directory:
+HTTP 403
+B reads A's student grades:
+{"data":null,"message":"You do not have access to this student.","success":false} HTTP 403 
+Same action straight at the database as the runtime principal (application bypassed):
+Msg 50403, Level 16, State 1, Server 31cf6938b91a, Procedure dbo.USP_EMP_CREATE, Line 17
+You do not have permission to manage employees.
+
+===== 3. The runtime principal cannot read tables directly =====
+Msg 229, Level 14, State 5, Server 31cf6938b91a, Line 1
+The SELECT permission was denied on the object 'NHANVIEN', database 'QLSVNhom', schema 'dbo'.
+
+===== 4. An approved stored procedure succeeds for the same principal =====
+HP001 Database Fundamentals 3
+HP002 Database Security 3
+HP003 Java Programming 4
+HP004 Computer Networks 3
+HP005 Operating Systems 3
+
+===== 5. A DBA rewrites the grade with a ciphertext made from the public key: verification fails =====
+1
+{"mahp":"HP001","integrity":"INVALID_SIGNATURE","diemthiEncrypted":null,"version":1}
+
+===== 6. Repeated failed sign-ins are throttled (correct password included) =====
+HTTP 401 HTTP 401 HTTP 401 HTTP 401 HTTP 401 
+now the CORRECT password:
+{"data":null,"message":"Too many sign-in attempts. Please try again later.","success":false} HTTP 429 
+
+===== 7. Unknown user and wrong password: identical generic responses =====
+{"data":null,"message":"Invalid username or password.","success":false} HTTP 401 
+{"data":null,"message":"Invalid username or password.","success":false} HTTP 401 
+
+===== 8. Database diagnostics are not available =====
+anonymous:
+HTTP 401
+administrator:
+HTTP 404
+health (anonymous):
+{"status":"UP"}
+
+===== 9. Audit trail (append-only ledger table), newest first =====
+2026-12-01T06:20:00.883 NVDA32441 AUTH.LOGIN NVDA32441 FAILURE bad_password
+2026-12-01T06:19:59.407 - AUTH.LOGIN sha256:533a5e007d8e95ea FAILURE unknown_user
+2026-12-01T06:19:57.886 - AUTH.LOGIN sha256:630267528d9b6a93 DENIED throttled
+2026-12-01T06:19:56.735 NVDB32441 AUTH.LOGIN NVDB32441 FAILURE bad_password
+2026-12-01T06:19:55.705 NVDB32441 AUTH.LOGIN NVDB32441 FAILURE bad_password
+2026-12-01T06:19:53.826 NVDB32441 AUTH.LOGIN NVDB32441 FAILURE bad_password
+2026-12-01T06:19:51.796 NVDB32441 AUTH.LOGIN NVDB32441 FAILURE bad_password
+2026-12-01T06:19:50.66 NVDB32441 AUTH.LOGIN NVDB32441 FAILURE bad_password
+2026-12-01T06:19:49.224 NVDA32441 INTEGRITY.GRADE_VERIFY SVD32441/HP001 FAILURE status=INVALID_SIGNATURE;version=1
+2026-12-01T06:18:01.504 NVDB32441 EMPLOYEE.CREATE NVX2 DENIED 
+2026-12-01T06:17:35.873 NVDB32441 GRADE.LIST SVD32441 DENIED 
+2026-12-01T06:17:35.565 NVDA32441 GRADE.UPSERT SVD32441/HP001 SUCCESS version=1;ct_sha256=B5D20DF8893F5D4201B1AEF40D79C3CB5B7B992C4760558624D62FCD629F75CB
+A DBA tries to erase it:
+Msg 37359, Level 16, State 3, Server 31cf6938b91a, Line 1
+Updates are not allowed for the append only Ledger table 'dbo.AUDIT_LOG'.
+
+===== 10. Secret scanning self-test: the seeded synthetic fixture must be detected =====
+RuleID:      jdbc-sqlserver-password
+RuleID:      mssql-sa-password-env
+RuleID:      sqlcmd-inline-password
+RuleID:      spring-datasource-password-default
+1:21PM WRN leaks found: 4
+gitleaks exit=1 (1 = leaks found, which is the expected result for the fixture)
+
+===== F10 regression in a real browser (headless Chromium, isolated context) =====
+setup: second instance of the same image on 127.0.0.1:18080 over HTTP (COOKIE_SECURE=false) because the
+       private browser does not trust the development CA; same database, same CSP and scripts.
+       Synthetic lecturer NVF10 signs in through the login form and registers a key through the dashboard button.
+key vault check (script running in the page, i.e. what an injected script could do):
+  {"extractable":false,"usages":["decrypt"],
+   "exportAttempt":"InvalidAccessError: Failed to execute 'exportKey' on 'SubtleCrypto': key is not extractable",
+   "webStorageKeys":["selectedMalop","selectedTenlop"]}
+payload stored as student name: x'-eval(atob('ZG9jdW1lbnQudGl0bGU9SlNPTi5zdHJpbmdpZnkoc2Vzc2lvblN0b3JhZ2UpLmxlbmd0aCAg'))-'
+action: click "Edit" on SVF10 in /students.html
+result: {"title":"Student Management - Grade Manager","editModalOpen":true,
+         "nameFieldValue":"<the payload, as text>","inlineHandlerAttributes":0,
+         "editButtonAttributes":["class","data-action","data-student"]}
+=> the payload is data, not code (baseline: document.title became "2025").
