@@ -149,7 +149,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" \
             aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
             image --ignorefile /.trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 dbsec-app:ci
-      - name: Scan Dockerfile and compose configuration
+      - name: Scan Dockerfile configuration
         run: |
           docker run --rm -v "$PWD:/src:ro" \
             aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
