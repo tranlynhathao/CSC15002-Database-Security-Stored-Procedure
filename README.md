@@ -1,5 +1,7 @@
 # Database Security — security review and hardening of an academic records application
 
+[![ci](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml/badge.svg?branch=security-hardening)](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/workflows/ci.yml?query=branch%3Asecurity-hardening)
+
 A Spring Boot and SQL Server application for employee, class, student and exam-grade records. Grades and salaries are encrypted in the browser so that the database administrator cannot read them.
 
 | | |
@@ -27,7 +29,7 @@ The review confirmed eleven weaknesses in the original build. Eight were reprodu
 | F10 | Stored XSS through inline `onclick` building, which could read the private key | Medium | No inline handlers; data attributes; CSP |
 | F11 | `trustServerCertificate=true` on the database connection | Medium | Validated TLS 1.2, forced encryption |
 
-Root causes, reproduction steps and limits are in [docs/security/SECURITY_REVIEW.md](docs/security/SECURITY_REVIEW.md).
+Root causes, reproduction steps and limits are in [docs/security/SECURITY_REVIEW.md](docs/security/SECURITY_REVIEW.md). Release gates and open items: [docs/security/FINAL_ACCEPTANCE.md](docs/security/FINAL_ACCEPTANCE.md).
 
 ## Architecture
 
@@ -97,7 +99,7 @@ SQL Server is not published on any port. See [DEPLOYMENT_SECURITY.md](docs/secur
 ./mvnw verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=IntegrityIT
 ```
 
-The integration tests start SQL Server with forced TLS. They apply the schema through `apply.sh` with three separate identities, and connect as the least-privilege runtime login with certificate validation. Requirement-to-test mapping: [SECURITY_TEST_PLAN.md](docs/security/SECURITY_TEST_PLAN.md). Recorded results and environment: [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md).
+The integration tests start SQL Server with forced TLS. They apply the schema through `apply.sh` with three separate identities, and connect as the least-privilege runtime login with certificate validation. Requirement-to-test mapping: [SECURITY_TEST_PLAN.md](docs/security/SECURITY_TEST_PLAN.md). Recorded results and environment: [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md). On GitHub Actions (ubuntu-24.04, x64) run [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) passed 56 unit/web tests and 52 SQL Server integration tests.
 
 ## CI
 

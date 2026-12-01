@@ -34,9 +34,26 @@ Every exception lives in a file that is reviewed with the code. Nothing is suppr
 | `osv-scanner.toml` | none | Entries require a reason and `ignoreUntil` |
 | `.trivyignore` | none | — |
 
-## Results observed before the first CI run
+## Actual CI runs
 
-These were run locally with the same tools and versions. CI has **not** run yet, because pushing the branch was left to the repository owner.
+| Run | Commit | Result | Notes |
+|---|---|---|---|
+| [46619627247](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46619627247) | `95e7a6c` | **failure** | `build-and-test` failed: `CsrfCookieTest` saw no `XSRF-TOKEN` cookie. CI ran `WebSecurityTest` first, and its `csrf()` post-processor had replaced the CSRF repository on the cached Spring test context. Reproduced locally by forcing that order and fixed in `fbcd7d6`. The other 5 jobs passed |
+| [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) | `fbcd7d6` | **success**, 6/6 jobs | Details below |
+
+Evidence from the logs of run 46621094240:
+
+| Job | Observed |
+|---|---|
+| Build and tests | Runner image `ubuntu-24.04` (20261122.23.1), x64 JDK (`JAVA_HOME_21_X64`), Docker 28.0.4. Surefire `Tests run: 56, Failures: 0, Errors: 0, Skipped: 0`; Testcontainers started `mcr.microsoft.com/mssql/server:2022-CU20-ubuntu-22.04` natively; Failsafe `Tests run: 52, Failures: 0, Errors: 0, Skipped: 0`; login timing ratio 1.03 |
+| gitleaks | Run 46619627247: `23 commits scanned`, `no leaks found`; self-test `positive: exit=1 rules=jdbc-sqlserver-password,mssql-sa-password-env,spring-datasource-password-default,sqlcmd-inline-password`, `negative: exit=0 findings=0` |
+| CodeQL | Java `EXCEPTED 7.5 java/potentially-weak-cryptographic-algorithm …PasswordService.java`, `blocking=0`; JavaScript `blocking=0` |
+| OSV-Scanner | `Scanned sbom.cdx.json file and found 61 packages`, `No issues found` |
+| Trivy | `dbsec-app:ci (debian 13.8)`: 0 fixable HIGH/CRITICAL; Dockerfile misconfiguration scan ran |
+
+## Results observed locally before the first CI run
+
+These were run locally with the same tools and versions before the branch was pushed.
 
 | Check | Local result |
 |---|---|
@@ -48,4 +65,4 @@ These were run locally with the same tools and versions. CI has **not** run yet,
 | Trivy image | Debian 12 base: 11 fixable HIGH/CRITICAL, so it was replaced. Debian 13 base: 0 fixable, 8 unfixed |
 | Trivy config | Dockerfile: 0 misconfigurations |
 
-The first CI run should be checked for job duration (SQL Server image pull plus integration tests take roughly 5–10 minutes on hosted runners) and for the CodeQL gate's output format.
+On hosted x86-64 runners the whole `build-and-test` job took about 85 seconds; SQL Server started in about 30 seconds without emulation.
