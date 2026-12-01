@@ -13,6 +13,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The build JDK stays on the same LTS as the runtime image (distroless java21); move both together.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: devcontainers
     directory: /
     schedule:
