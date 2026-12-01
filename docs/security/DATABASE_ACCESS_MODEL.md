@@ -66,7 +66,7 @@ Module signing with certificates is not used. No procedure needs a permission th
 
 | Layer | What | Tamper resistance |
 |---|---|---|
-| `AUDIT_LOG` | Actor, action, target, outcome, request id, detail (version, ciphertext digest; never a value) for every change and every denied attempt in the procedures, plus sign-in and integrity events from the application | Append-only ledger table: UPDATE/DELETE refused even for `db_owner` and `sa` (Msg 37359). Page-level tampering is detectable with `sys.sp_verify_database_ledger` against digests stored elsewhere (not automated here) |
+| `AUDIT_LOG` | Actor, action, target, outcome, request id, detail (version, ciphertext digest; never a value) for every change and every denied attempt in the procedures, plus sign-in and integrity events from the application | Append-only ledger table: UPDATE/DELETE refused even for `db_owner` and `sa` (Msg 37359). Page-level tampering and whole-database restores are detectable with `sys.sp_verify_database_ledger` against digests stored elsewhere: `scripts/ledger-digest.sh generate|verify` (run as `dbsec_migrator`; the database has `ALLOW_SNAPSHOT_ISOLATION ON`, which verification requires). The runtime login can generate a digest but cannot read ledger views (229) or verify (262) |
 | `BANGDIEM` ledger history | Every version of every grade row, with the transaction | Updatable ledger table (`BANGDIEM_Ledger` view) |
 | SQL Server Audit `DBSEC_AUDIT` | Failed logins; principal, role, permission and audit changes; DDL; INSERT/UPDATE/DELETE on `BANGDIEM` and `NHANVIEN` by any principal | Files outside the database (`/var/opt/mssql/audit`). A sysadmin can stop the audit (recorded while running) or delete files with OS access. Shipping to a separate store is not implemented |
 

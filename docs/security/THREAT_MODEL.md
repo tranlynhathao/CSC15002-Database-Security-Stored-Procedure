@@ -83,7 +83,7 @@ Method: assets, trust boundaries and attackers first, then STRIDE per boundary. 
 | Replace an employee's public key | Key shows `INVALID_SIGNATURE`; no new data is encrypted to it; grade writes refused |
 | Update or delete `AUDIT_LOG` rows | Refused (append-only ledger, Msg 37359) |
 | **Delete a student together with all their grades** | **Not detected in the application** (no reconciliation report) |
-| **Restore the whole database from an old backup** | Grade rows show `ROLLBACK_DETECTED` through the external checkpoint; the ledger itself rolls back too, which is detectable only against database digests stored elsewhere, and storing digests is **not automated** |
+| **Restore the whole database from an old backup** | Grade rows show `ROLLBACK_DETECTED` through the external checkpoint, and `scripts/ledger-digest.sh verify` fails against any digest stored after the backup (`LedgerDigestIT`: Msg 37368). Detection depends on digests having been generated and kept outside the DBA's reach; generation is **manual** and the store is a host directory |
 | **Disable or drop SQL Server Audit, delete audit files** | Recorded by `AUDIT_CHANGE_GROUP` while the audit is running; the files are on the database host, so a DBA with OS access can remove them. Shipping files off-host is **not implemented** |
 | **Drop the ledger table** | Ledger keeps dropped tables visible in `sys.dropped_ledger_tables`; detection is manual |
 | Deny service (drop tables, lock rows) | Not addressed |

@@ -9,6 +9,8 @@ scripts/dev-setup.sh                 # random secrets, dev CA, TLS certificates,
 docker compose up -d --build         # db-tls-init → db (healthy) → db-migrate → app
 curl --cacert deploy/certs/ca.crt https://localhost:8443/api/health
 security/demo/demo.sh                # optional: the ten demonstrations with real output
+scripts/ledger-digest.sh generate    # store a ledger digest outside the database (deploy/ledger-digests/)
+scripts/ledger-digest.sh verify      # verify the database against every stored digest
 ```
 
 Sign in at `https://localhost:8443/` as `admin`; the password is in `deploy/secrets/bootstrap_admin_password`. Trust `deploy/certs/ca.crt` in the browser, or accept the warning for local use only. On Apple Silicon, SQL Server runs under amd64 emulation, which Microsoft does not support; expect slow start-up.
