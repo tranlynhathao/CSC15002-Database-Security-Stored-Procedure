@@ -30,7 +30,7 @@ keywords = ["sqlcmd"]
 [[rules]]
 id = "mssql-sa-password-env"
 description = "Literal SQL Server sa password in an environment assignment"
-regex = '''(?i)(?:MSSQL_SA_PASSWORD|SA_PASSWORD)\s*[=:]\s*["']?([^\s"'$]{6,})'''
+regex = '''(?i)\b(?:MSSQL_SA_PASSWORD|SA_PASSWORD)\s*[=:]\s*["']?([^\s"'${}]{6,})'''
 secretGroup = 1
 keywords = ["sa_password"]
 
