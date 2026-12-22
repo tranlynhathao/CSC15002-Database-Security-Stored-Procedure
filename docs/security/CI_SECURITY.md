@@ -7,7 +7,7 @@ The tools were chosen so that each one covers a different gap, not to collect sc
 | Job | Tool | Covers | Gate |
 |---|---|---|---|
 | `build-and-test` | Maven, JUnit 6, Testcontainers | Unit and web-security tests; **SQL Server 2022 integration tests** (permissions, TLS, audit, integrity) on an x86-64 runner, the supported platform for SQL Server containers | Any failing test |
-| `secret-scan` | gitleaks 8.30.1 (digest-pinned image) | Full history and working tree, with custom rules for JDBC, Spring datasource, `sqlcmd -P` and `MSSQL_SA_PASSWORD` | Any finding not in `.gitleaksignore`; **self-test** fails unless all four custom rules fire on the seeded fixture |
+| `secret-scan` | gitleaks 8.30.1 (digest-pinned image) | Full history and working tree, with custom rules for JDBC, Spring datasource, `sqlcmd -P` and `MSSQL_SA_PASSWORD` | Any finding; **self-test** fails unless all four custom rules fire on the seeded fixture |
 | `codeql` | CodeQL `security-extended`, Java and JavaScript | Injection, crypto misuse, XSS and similar data-flow issues in application code | `scripts/sarif-gate.sh`: security-severity ≥ 7.0 or level `error` without a reviewed exception |
 | `dependency-scan` | CycloneDX SBOM + OSV-Scanner 2.7.1 (checksum-verified binary) | Known vulnerabilities in every resolved runtime dependency | Any vulnerability not listed in `osv-scanner.toml` |
 | `container-scan` | Trivy 0.76.2 (digest-pinned image) | OS and Java packages in the built image; Dockerfile misconfiguration (Trivy does not analyse Compose files; their settings are reviewed in DEPLOYMENT_SECURITY.md) | Fixable HIGH/CRITICAL in the image; HIGH/CRITICAL misconfiguration |
@@ -29,17 +29,19 @@ Every exception lives in a file that is reviewed with the code. Nothing is suppr
 
 | File | Current entries | Rule |
 |---|---|---|
-| `.gitleaksignore` | 19 historical findings of the coursework credential (finding F8), by exact fingerprint | Commit-specific: the same value committed again fails the scan. Kept until the history decision in F8 |
+| `.gitleaksignore` | none (no file). Until 2026-12-22 it listed the 19 historical findings of the coursework credential (finding F8); the published history no longer contains them | An entry would need an exact fingerprint and a reason |
 | `.github/codeql/exceptions.json` | `java/potentially-weak-cryptographic-algorithm` in `PasswordService.java` (SHA-1 used only to check a legacy digest once, then replaced by Argon2id) | Must have a reason, a reviewer and an `expires` date; expired entries stop applying |
 | `osv-scanner.toml` | none | Entries require a reason and `ignoreUntil` |
 | `.trivyignore` | none | — |
 
 ## Actual CI runs
 
+The runs below took place in this repository's earlier home, which is now private (see [Repository history](SECURITY_REVIEW.md#repository-history)). Their logs are no longer public; the commit ids are those of the same commits in the present history.
+
 | Run | Commit | Result | Notes |
 |---|---|---|---|
-| [46619627247](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46619627247) | `95e7a6c` | **failure** | `build-and-test` failed: `CsrfCookieTest` saw no `XSRF-TOKEN` cookie. CI ran `WebSecurityTest` first, and its `csrf()` post-processor had replaced the CSRF repository on the cached Spring test context. Reproduced locally by forcing that order and fixed in `fbcd7d6`. The other 5 jobs passed |
-| [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) | `fbcd7d6` | **success**, 6/6 jobs | Details below |
+| 46619627247 | `ab80810` | **failure** | `build-and-test` failed: `CsrfCookieTest` saw no `XSRF-TOKEN` cookie. CI ran `WebSecurityTest` first, and its `csrf()` post-processor had replaced the CSRF repository on the cached Spring test context. Reproduced locally by forcing that order and fixed in `ed2553f`. The other 5 jobs passed |
+| 46621094240 | `ed2553f` | **success**, 6/6 jobs | Details below |
 
 Evidence from the logs of run 46621094240:
 
@@ -57,7 +59,7 @@ These were run locally with the same tools and versions before the branch was pu
 
 | Check | Local result |
 |---|---|
-| gitleaks, full history | Default rules: 0 findings (missed the credential). Custom rules: 19 historical findings, now fingerprinted; clean afterwards |
+| gitleaks, full history | Default rules: 0 findings (missed the credential). Custom rules: 19 historical findings, fingerprinted at the time and gone from the history since 2026-12-22 |
 | gitleaks self-test | 4/4 custom rules fire, exit code 1 as expected |
 | CodeQL 2.27.5 `security-extended` | Java: 1 result (the SHA-1 exception above). JavaScript: 0 |
 | OSV-Scanner, baseline `pom.xml` | 90 vulnerability records (Spring Boot 3.2.5 dependency tree) |

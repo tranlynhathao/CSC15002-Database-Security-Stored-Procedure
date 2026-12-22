@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Scope | The coursework application at commit `9016f28` (Spring Boot, SQL Server stored procedures, browser-side crypto) |
+| Scope | The coursework application at commit `eef4ce5` (Spring Boot, SQL Server stored procedures, browser-side crypto) |
 | Context | Team coursework, March–April 2026. Independent review and remediation, December 2026, on branch `security-hardening` |
 | Method | Source review, then runtime reproduction against a disposable SQL Server with synthetic data, then remediation verified by automated tests |
 | Evidence | [`security/evidence/baseline-reproduction.txt`](../../security/evidence/baseline-reproduction.txt), [`security/evidence/hardened-demo.txt`](../../security/evidence/hardened-demo.txt), [SECURITY_TEST_RESULTS.md](SECURITY_TEST_RESULTS.md) |
@@ -32,7 +32,7 @@ No CVSS scores are given for application findings. F9 quotes the scores that OSV
 | F5 | Unsalted client-side SHA-1 digest is the password (pass-the-hash) | Confirmed (runtime) | High | Fixed, legacy migration path |
 | F6 | No function-level authorization; no least-privilege database identity | Confirmed (runtime) | High | Fixed |
 | F7 | No CSP or security headers; private key PEM in `sessionStorage` | Confirmed | Medium | Fixed |
-| F8 | SQL Server credential committed to a public repository | Confirmed (source and history) | High | Removed from tree; **revocation pending (owner action)** |
+| F8 | SQL Server credential committed to a public repository | Confirmed (source and history) | High | Removed from tree and history; old account is its owner's to disable |
 | F9 | End-of-life framework; 86 known vulnerabilities in runtime dependencies | Confirmed (OSV) | High | Fixed |
 | F10 | Stored XSS through inline `onclick` string building | Confirmed (browser) | Medium | Fixed |
 | F11 | App-to-database TLS configured with `trustServerCertificate=true` | Confirmed (source) | Medium | Fixed |
@@ -164,21 +164,26 @@ Two defence-in-depth observations are also recorded: H1, an unescaped `innerHTML
 ## F8 — Database credential in a public repository
 
 **Facts.**
-- The SQL Server address, login name and password appeared in `README.md` and `src/main/resources/application-example.properties` from the first commit `c149f88` (2026-03-27) to `9016f28`, on every public branch.
-- The repository is public. GitHub secret scanning, push protection and Dependabot security updates were all disabled (read via the GitHub API on 2026-12-01).
+- The SQL Server address, login name and password appeared in `README.md` and `src/main/resources/application-example.properties` from the first commit (2026-03-27) to the last coursework commit (2026-04-24), on every public branch, and stayed in the public history until 2026-12-22.
+- The repository was public. GitHub secret scanning, push protection and Dependabot security updates were all disabled (read via the GitHub API on 2026-12-01).
 - Gitleaks' default rules reported **none** of the 19 occurrences. The password is short and numeric, so it falls below their entropy thresholds.
 
-**Whether the credential still works was not tested.** Testing it would mean logging in to university infrastructure without authorization.
+**Whether the credential still works was not tested.** Testing it would mean logging in, without authorization, to a server that this project does not own.
 
 **Severity.** High, assuming the login is valid and reachable from the network it is exposed to. The address is in 100.64.0.0/10 (carrier-grade NAT, typically a VPN overlay), which limits but does not remove exposure.
 
 **Remediation in the repository.**
-- The values are removed from the working tree.
+- The values are removed from the working tree and, since 2026-12-22, from the published history.
+- The application uses its own SQL Server, started with Docker Compose, and no longer connects to the coursework server.
 - Configuration comes from environment variables or Docker secret files, with no defaults.
 - Custom gitleaks rules detect JDBC, Spring datasource, `sqlcmd -P` and `MSSQL_SA_PASSWORD` shapes. A seeded synthetic fixture proves the rules fire in CI.
-- The 19 historical findings are listed by exact fingerprint in `.gitleaksignore`, so any new occurrence still fails.
+- The scan covers the full history without exceptions, so any new occurrence fails.
 
-**Required owner actions (open).** Revoke or rotate the SQL login, check the server's login history for unexpected use, then decide with the other contributor whether to rewrite history. A rewrite does not make the secret safe again; only revocation does. Instructions are in [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md#exposed-coursework-credential-f8).
+**Left to the server's owner (not confirmed).** Disable the SQL login or change its password, and check the login history for unexpected use. Cleaning the history does not make the secret safe again, because earlier clones may still hold it. Instructions are in [DEPLOYMENT_SECURITY.md](DEPLOYMENT_SECURITY.md#exposed-coursework-credential-f8).
+
+### Repository history
+
+On 2026-12-22 the repository was published again and the earlier one was made private. The coursework commits were joined into one import commit, `eef4ce5`, in which `<redacted>` replaces the server address, login and password; nothing else in its files changed. The review commits follow with the same contents, dates and messages, apart from that replacement and new commit ids. Recorded evidence that names `9016f28` refers to the build now at `eef4ce5`.
 
 ## F9 — End-of-life framework and vulnerable dependencies
 
@@ -200,7 +205,7 @@ Whether any of these is exploitable through this application was **not** assesse
 
 ## F10 — Stored XSS through inline `onclick` building
 
-**Root cause.** `students.js` and `classes.js` built markup such as `onclick="goGrades('${encodeURIComponent(name)}')"`. `encodeURIComponent` leaves `' ( ) - ! * ~ .` unencoded, so a value can close the JavaScript string and run code. Commit `45a3d6c` had fixed the same pattern in `grades.js` but not in these two files.
+**Root cause.** `students.js` and `classes.js` built markup such as `onclick="goGrades('${encodeURIComponent(name)}')"`. `encodeURIComponent` leaves `' ( ) - ! * ~ .` unencoded, so a value can close the JavaScript string and run code. An earlier coursework commit had fixed the same pattern in `grades.js` but not in these two files.
 
 **Attacker capability.** Writing a student or class name. In the application only the class owner can do that (self-XSS), but a DBA or anyone with database write access can.
 

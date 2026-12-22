@@ -1,6 +1,6 @@
 # Security Test Results
 
-Recorded on 2026-12-01 on branch `security-hardening`. The final local run covers code revision **`0c6e879`** (`./mvnw -B clean verify`). Every number comes from an actual run; nothing was estimated. Results apply to the revision they were produced on.
+Recorded on 2026-12-01 on branch `security-hardening`. The final local run covers code revision **`2a048d5`** (`./mvnw -B clean verify`). Every number comes from an actual run; nothing was estimated. Results apply to the revision they were produced on.
 
 ## Environment
 
@@ -13,9 +13,9 @@ Recorded on 2026-12-01 on branch `security-hardening`. The final local run cover
 | Spring Boot | 4.1.3 (Spring Framework 7.0.11, Spring Security 7.1.3, Tomcat 11.0.27) ; later updated to 4.2.0, see [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md#updates-after-acceptance) |
 | Testcontainers | 2.0.5 |
 
-> **Local versus CI.** Microsoft supports SQL Server Linux containers on x86-64 hosts only. The local SQL Server results below were produced under emulation on arm64. The supported run is GitHub Actions run [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) on commit `fbcd7d6` (ubuntu-24.04, x64): **56/56 unit and web tests and 52/52 SQL Server integration tests, 0 skipped**, with SQL Server 2022 CU20 running natively. See [CI_SECURITY.md](CI_SECURITY.md#actual-ci-runs).
+> **Local versus CI.** Microsoft supports SQL Server Linux containers on x86-64 hosts only. The local SQL Server results below were produced under emulation on arm64. The supported run is GitHub Actions run 46621094240 on commit `ed2553f` (ubuntu-24.04, x64): **56/56 unit and web tests and 52/52 SQL Server integration tests, 0 skipped**, with SQL Server 2022 CU20 running natively. See [CI_SECURITY.md](CI_SECURITY.md#actual-ci-runs).
 
-## Baseline (coursework build, commit `9016f28`)
+## Baseline (coursework build, commit `eef4ce5`)
 
 | Check | Result |
 |---|---|
@@ -56,7 +56,7 @@ Command: `./mvnw -B verify`. Log excerpts below are verbatim.
 | `AuthenticationIT` | 9 | 27.4 |
 | `LedgerDigestIT` | 2 | 58.4 (includes backup and restore) |
 
-The per-class times above are from the earlier full run; the final run on `0c6e879` passed the same classes (56 + 52), with `LedgerDigestIT` added.
+The per-class times above are from the earlier full run; the final run on `2a048d5` passed the same classes (56 + 52), with `LedgerDigestIT` added.
 
 **Measurements printed by the tests:**
 - Argon2id (m = 19 MiB, t = 2, p = 1): hash ≈ 460–500 ms, verify ≈ 550–710 ms on this machine.
@@ -94,11 +94,11 @@ The per-class times above are from the earlier full run; the final run on `0c6e8
 
 | Tool | Scope | Result |
 |---|---|---|
-| gitleaks 8.30.1 (custom config) | Full history and HEAD | Clean after the 19 historical fingerprints were recorded in `.gitleaksignore` |
+| gitleaks 8.30.1 (custom config) | Full history and HEAD | Clean after the 19 historical findings were fingerprinted; since 2026-12-22 clean with no exceptions |
 | CodeQL 2.27.5, `security-extended` | Java | 1 result: `java/potentially-weak-cryptographic-algorithm` (security-severity 7.5), `PasswordService.java:67`, the legacy SHA-1 check. Reviewed exception; the gate passes with it and blocks without it (both verified) |
 | CodeQL 2.27.5, `security-extended` | JavaScript (`static/`) | 0 results |
 | OSV-Scanner 2.7.1 | CycloneDX SBOM, 61 runtime components (Spring Boot 4.1.3, verified from `BOOT-INF/lib` of the built jar) | 0 records |
-| Trivy 0.76.2, image | `dbsec-app:rc`, image id `sha256:e01ee0efa8c01378a9687a35c905fa428c47d29360381ae13f079e2166bb2c7b` (local **arm64** build of `75439c7`; CI builds amd64, digest differs) | HIGH/CRITICAL: 0 fixable; 8 HIGH, 0 CRITICAL, all status `affected` with no fixed version: `libexpat1` 2.9.0-1~deb13u1 (CVE-2026-113351, -115506, -117610, -118370), `libuuid1` 2.41.5-0+deb13u1 (CVE-2026-76642, -78408, -78409, -78410). MEDIUM/LOW were not counted |
+| Trivy 0.76.2, image | `dbsec-app:rc`, image id `sha256:e01ee0efa8c01378a9687a35c905fa428c47d29360381ae13f079e2166bb2c7b` (local **arm64** build of `e503ae6`; CI builds amd64, digest differs) | HIGH/CRITICAL: 0 fixable; 8 HIGH, 0 CRITICAL, all status `affected` with no fixed version: `libexpat1` 2.9.0-1~deb13u1 (CVE-2026-113351, -115506, -117610, -118370), `libuuid1` 2.41.5-0+deb13u1 (CVE-2026-76642, -78408, -78409, -78410). MEDIUM/LOW were not counted |
 | Trivy 0.76.2, config | Dockerfile | 0 misconfigurations |
 
 ## Corrections made during verification

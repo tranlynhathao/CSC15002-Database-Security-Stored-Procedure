@@ -115,7 +115,7 @@ Each security requirement maps to an executable test. ASVS 5.0.0 chapter numbers
 
 | Requirement | Check |
 |---|---|
-| No secrets in history or working tree (beyond the documented historical exceptions) | CI `secret-scan`: gitleaks on full history |
+| No secrets in history or working tree | CI `secret-scan`: gitleaks on full history |
 | The rules detect the credential shapes that leaked, and do not fire on legitimate configuration | CI `secret-scan` self-test: `gitleaks-fixtures` must yield exactly the 4 custom rules (exit 1); `gitleaks-fixtures-negative` must yield 0 findings (exit 0). A mutated configuration missing one rule was shown to fail the step |
 | No known vulnerable runtime dependency | CI `dependency-scan`: OSV-Scanner on the CycloneDX SBOM |
 | No fixable HIGH/CRITICAL in the image; no HIGH/CRITICAL Dockerfile misconfiguration | CI `container-scan`: Trivy image and config |

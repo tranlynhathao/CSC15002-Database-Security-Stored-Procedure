@@ -6,8 +6,8 @@ A Spring Boot and SQL Server application for employee, class, student and exam-g
 
 | | |
 |---|---|
-| **Original application** | Team coursework for CSC15002 Database Security, University of Science (VNU-HCM), March–April 2026. Preserved unchanged at tag [`coursework-baseline`](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/tree/coursework-baseline) (commit `9016f28`). |
-| **Security review** | An independent security review of that coursework and its remediation, December 2026. Developed on `security-hardening` and merged into `main`; released as [v1.0.0](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/releases/tag/v1.0.0). |
+| **Original application** | Team coursework for CSC15002 Database Security, University of Science (VNU-HCM), March–April 2026. Preserved at tag [`coursework-baseline`](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/tree/coursework-baseline) (commit `eef4ce5`), with the connection details of its database server removed. |
+| **Security review** | An independent security review of that coursework and its remediation, December 2026. Developed on `security-hardening` and merged into `main`. |
 
 The review confirmed eleven weaknesses in the original build. Eight were reproduced at runtime; three were confirmed from source, history and dependency scans. It then rebuilt authentication, authorization, database access, record integrity, browser security, deployment and CI. Every fix comes with automated tests, including integration tests against a real SQL Server 2022.
 
@@ -24,7 +24,7 @@ The review confirmed eleven weaknesses in the original build. Eight were reprodu
 | F5 | The client-side SHA-1 digest *was* the password (pass-the-hash) | High | Server-side Argon2id; legacy accounts migrate at next sign-in |
 | F6 | Any employee could create employees; no database least privilege | High | ADMIN/STAFF roles checked in three layers; runtime login limited to EXECUTE on 25 procedures |
 | F7 | No CSP or security headers; private key PEM in `sessionStorage` | Medium | Strict CSP, no inline code; non-extractable keys in IndexedDB; CSRF tokens |
-| F8 | SQL Server credential committed to the public repository | High | Removed, externalised, custom secret scanning. **Revocation by the account owner is still open.** |
+| F8 | SQL Server credential committed to the public repository | High | Removed from the code and from the published history, externalised, custom secret scanning. The application runs on its own database with generated secrets |
 | F9 | End-of-life Spring Boot 3.2.5; 86 known vulnerabilities (87 OSV records) in 12 runtime packages | High | Spring Boot 4.2.0 (kept current by Dependabot); 0 known vulnerabilities in the 61 resolved runtime components (OSV, same SBOM method) |
 | F10 | Stored XSS through inline `onclick` building, which could read the private key | Medium | No inline handlers; data attributes; CSP |
 | F11 | `trustServerCertificate=true` on the database connection | Medium | Validated TLS 1.2, forced encryption |
@@ -101,7 +101,7 @@ The same deployment runs in a codespace on x86-64 under the viewer's own GitHub 
 ./mvnw verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=IntegrityIT
 ```
 
-The integration tests start SQL Server with forced TLS. They apply the schema through `apply.sh` with three separate identities, and connect as the least-privilege runtime login with certificate validation. Requirement-to-test mapping: [SECURITY_TEST_PLAN.md](docs/security/SECURITY_TEST_PLAN.md). Recorded results and environment: [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md). On GitHub Actions (ubuntu-24.04, x64) run [46621094240](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/46621094240) passed 56 unit/web tests and 52 SQL Server integration tests.
+The integration tests start SQL Server with forced TLS. They apply the schema through `apply.sh` with three separate identities, and connect as the least-privilege runtime login with certificate validation. Requirement-to-test mapping: [SECURITY_TEST_PLAN.md](docs/security/SECURITY_TEST_PLAN.md). Recorded results and environment: [SECURITY_TEST_RESULTS.md](docs/security/SECURITY_TEST_RESULTS.md). On GitHub Actions (ubuntu-24.04, x64) 56 unit/web tests and 52 SQL Server integration tests pass.
 
 ## CI
 
@@ -120,7 +120,7 @@ Actions are pinned to commit SHAs and run with read-only permissions. See [CI_SE
 - A DBA deleting a student together with their grades is not detected. A whole-database restore is detected only by `scripts/ledger-digest.sh verify` against digests generated earlier and kept outside the database; generation is manual and the store is a host directory, not immutable storage.
 - Throttling is in memory and per instance.
 - Coursework accounts that have not signed in again keep crackable SHA-1 digests until they are reset.
-- The exposed coursework credential (F8) must be revoked by its owner; it remains in public history.
+- The coursework credential (F8) was public from March to December 2026 and counts as compromised. This project no longer uses that server; only the server's owner can disable the account.
 - The runtime image has 8 HIGH/CRITICAL OS findings with no upstream fix at the time of the review.
 - SQL Server ran under unsupported emulation on the development machine; the supported run is the x86-64 CI job.
 

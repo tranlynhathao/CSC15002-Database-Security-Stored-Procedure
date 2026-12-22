@@ -71,14 +71,14 @@ For local development **without** Docker, use a truststore exactly as in `env.ex
 
 ## Exposed coursework credential (F8)
 
-The coursework SQL Server login was published in this public repository. Removing it from the files does **not** make it safe. The owner of that SQL Server account (the university server or the student account) should:
+The coursework used a shared SQL Server that does not belong to this project, and its login was public in this repository from 2026-03-27 to 2026-12-22. The present application does not use that server: it runs its own SQL Server with secrets generated on the machine. Removing the login from the files and the history does **not** make the old account safe. Its owner should:
 
 1. **Revoke or rotate now.**
    - If you administer the server: `ALTER LOGIN [<login>] WITH PASSWORD = N'<new strong password>';`, or `ALTER LOGIN [<login>] DISABLE;` if the account is no longer needed.
    - Otherwise, ask the server administrator to reset or disable it, and say that it was exposed publicly from 2026-03-27.
 2. **Check for misuse.** Review the SQL Server error log or an audit for successful logins by that login from unexpected addresses since 2026-03-27, and review changes to the coursework database.
 3. **Remove reuse.** If the same password is used anywhere else, change it there too.
-4. **Repository history (optional, coordinated).** The value remains in public history. Rewriting it (`git filter-repo`) changes every commit id and affects the other contributor and every clone; do it only after revocation and with agreement. Forks and caches may still keep it, which is why revocation, not rewriting, is the remediation.
-5. **Enable GitHub protections** under Settings → Code security: secret scanning, push protection, Dependabot alerts and security updates. They were all disabled when checked on 2026-12-01.
+4. **Repository history (done 2026-12-22).** The repository was published again with a history that never contains the value. Earlier clones and caches may still keep it, which is why the old account has to be disabled as well.
+5. **Enable GitHub protections** under Settings → Code security: secret scanning, push protection, Dependabot alerts and security updates. They were all disabled when first checked on 2026-12-01 and have been enabled since.
 
-The revocation status is tracked in [SECURITY_REVIEW.md](SECURITY_REVIEW.md#f8--database-credential-in-a-public-repository) and stays **open** until the owner confirms it.
+Whether the old account has been disabled is not confirmed; see [SECURITY_REVIEW.md](SECURITY_REVIEW.md#f8--database-credential-in-a-public-repository).

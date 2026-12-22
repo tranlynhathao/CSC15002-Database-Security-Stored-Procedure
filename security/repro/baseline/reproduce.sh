@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduces findings F1-F7 against the ORIGINAL coursework build (commit 9016f28)
+# Reproduces findings F1-F7 against the ORIGINAL coursework build (commit eef4ce5)
 # running locally against a disposable SQL Server container loaded with the
 # baseline scripts and synthetic seed data. Never point this at a shared or real database.
 #
@@ -7,7 +7,7 @@
 #   BASE_URL       baseline app, e.g. http://127.0.0.1:18081
 #   DB_CONTAINER   docker container name of the disposable SQL Server
 #   SA_PW_FILE     file holding that container's sa password (mode 600)
-#   GRADES_JS      path to the baseline grades.js (git show 9016f28:src/main/resources/static/assets/js/grades.js)
+#   GRADES_JS      path to the baseline grades.js (git show eef4ce5:src/main/resources/static/assets/js/grades.js)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

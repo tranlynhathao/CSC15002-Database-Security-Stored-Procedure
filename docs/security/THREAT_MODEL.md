@@ -97,6 +97,6 @@ Method: assets, trust boundaries and attackers first, then STRIDE per boundary. 
 5. **Legacy SHA-1 digests** of coursework accounts that have not signed in again remain crackable offline.
 6. **Throttling** is per instance and in memory, and keyed by TCP peer address. Account lockout can be abused to deny service to a known account for 15 minutes at a time.
 7. **Audit volume.** Failed sign-ins write audit rows to an append-only table that cannot be pruned. Throttling bounds the rate per account and per address, not globally.
-8. **Exposed coursework credential (F8)** stays a risk until its owner revokes it.
+8. **Exposed coursework credential (F8)** concerns the old coursework server only, until its owner disables the account. This application does not use it.
 9. **Base image** has 8 HIGH/CRITICAL OS findings with no upstream fix (`libexpat1`, `libuuid1`, Debian 13) at the time of the scan.
 10. **SQL Server on arm64 development machines** runs under emulation, which Microsoft does not support. Supported test runs are on x86-64 CI.

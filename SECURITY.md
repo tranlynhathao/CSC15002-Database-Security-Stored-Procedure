@@ -13,7 +13,7 @@ Please include the affected file or endpoint, the steps to reproduce, and the im
 | Version | Supported |
 |---|---|
 | `main` / latest release | Yes |
-| `coursework-baseline` (original coursework, `9016f28`) | No: kept unchanged as the reviewed baseline; its weaknesses are documented in [SECURITY_REVIEW.md](docs/security/SECURITY_REVIEW.md) |
+| `coursework-baseline` (original coursework, `eef4ce5`) | No: kept as the reviewed baseline; its weaknesses are documented in [SECURITY_REVIEW.md](docs/security/SECURITY_REVIEW.md) |
 
 ## Scope
 
