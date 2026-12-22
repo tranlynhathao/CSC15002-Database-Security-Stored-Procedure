@@ -40,8 +40,11 @@ Statuses: **PASS**, **PARTIAL**, **FAIL**, **BLOCKED**, **NOT RUN**. Each applie
 
 ## Updates after acceptance
 
+Pull request numbers in entries before 2026-12-22 refer to the repository's earlier home.
+
 | Date | Change | Verification |
 |---|---|---|
+| 2026-12-22 | Spring Boot 4.2.0 → 4.2.1 (Tomcat 11.0.27 → 11.0.30, fixes CVE-2026-118028) and a new digest of the Java 21 runtime image (glibc fix for CVE-2026-136270). Both were published after the review and had made the OSV-Scanner and Trivy jobs fail | CI run [51117443616](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/51117443616): 56/56 unit/web and 52/52 SQL Server integration tests, OSV-Scanner no issues, Trivy 0 fixable HIGH/CRITICAL. The test job first failed with Maven Central HTTP 429 and passed on rerun |
 | 2026-12-22 | The repository was published again with a history that does not contain the F8 credential ([Repository history](SECURITY_REVIEW.md#repository-history)); the earlier one is private. F8 no longer affects this project. Whether the old account on the coursework server was disabled is not confirmed. `.gitleaksignore` is removed | gitleaks with the project rules over the full history: no findings. The code on `main` is unchanged |
 | 2026-12-01 | `security-hardening` merged into `main` (PRs #4, #8, #11, #12). The default branch now shows the hardened build and its README; the F8 value was no longer in any file on `main` but still in the history (resolved on 2026-12-22, above). The original coursework is kept at tag `coursework-baseline` | PR CI green on each merge; gitleaks over full history unchanged (19 fingerprinted historical findings) |
 | 2026-12-01 | Dependabot PRs: #6 Maven wrapper 3.9.12 → 3.10.2 (merged); #7 Spring Boot 4.1.3 → 4.2.0 (merged; Spring Security 7.2.0, Spring Framework 7.1.0, mssql-jdbc 13.6.2, Tomcat 11.0.27 unchanged); #5 build JDK 21 → 25 (closed: the build stage stays on the runtime's Java LTS) | PR CI: 56/56 unit/web and 52/52 SQL Server integration tests, OSV-Scanner on 61 components with no issues. Two jobs first failed with Maven Central HTTP 429 and passed on rerun |

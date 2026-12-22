@@ -36,12 +36,14 @@ Every exception lives in a file that is reviewed with the code. Nothing is suppr
 
 ## Actual CI runs
 
-The runs below took place in this repository's earlier home, which is now private (see [Repository history](SECURITY_REVIEW.md#repository-history)). Their logs are no longer public; the commit ids are those of the same commits in the present history.
+The runs in the table took place in this repository's earlier home, which is now private (see [Repository history](SECURITY_REVIEW.md#repository-history)). Their logs are no longer public; the commit ids are those of the same commits in the present history.
 
 | Run | Commit | Result | Notes |
 |---|---|---|---|
 | 46619627247 | `ab80810` | **failure** | `build-and-test` failed: `CsrfCookieTest` saw no `XSRF-TOKEN` cookie. CI ran `WebSecurityTest` first, and its `csrf()` post-processor had replaced the CSRF repository on the cached Spring test context. Reproduced locally by forcing that order and fixed in `ed2553f`. The other 5 jobs passed |
 | 46621094240 | `ed2553f` | **success**, 6/6 jobs | Details below |
+
+First green run in the present repository: [51117443616](https://github.com/tranlynhathao/CSC15002-Database-Security-Stored-Procedure/actions/runs/51117443616) on commit `a0e5ca9`, 6/6 jobs, after the updates of 2026-12-22 ([FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md#updates-after-acceptance)).
 
 Evidence from the logs of run 46621094240:
 
