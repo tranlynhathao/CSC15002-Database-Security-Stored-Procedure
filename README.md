@@ -34,8 +34,10 @@ Root causes, reproduction steps and limits are in [docs/security/SECURITY_REVIEW
 ## Architecture
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/security/media/architecture-dark.svg">
-  <img alt="Architecture: the browser encrypts with a non-extractable private key and calls the app over HTTPS; Spring Security, then services that authorize and Ed25519-sign records with a key kept outside the database; the app login may only EXECUTE stored procedures, which re-check role and ownership and write append-only ledger tables; ledger digests are kept outside the database; a DBA editing rows directly fails signature verification on read." src="docs/security/media/architecture.svg" width="100%">
+  <source media="(max-width: 599px) and (prefers-color-scheme: dark)" srcset="docs/security/media/grade-path-narrow-dark.svg">
+  <source media="(max-width: 599px)" srcset="docs/security/media/grade-path-narrow.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/security/media/grade-path-dark.svg">
+  <img alt="Three lanes: browser, application and database. The browser encrypts a grade with the lecturer's public key. The application checks that the lecturer owns the student, raises the version and signs the record with Ed25519. Stored procedures, its only way into the database, check role and owner again and write ledger tables. When the grade is read back, the application verifies the signature and compares the version with a journal; the signing key and the journal are kept off the database. Only then does the browser decrypt the grade, with a private key that cannot be exported. An administrator who edits a row directly goes past the application, so the row fails that check." src="docs/security/media/grade-path.svg">
 </picture>
 
 | Property | Mechanism |
