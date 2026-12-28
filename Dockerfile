@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Build stage: JDK and Maven exist only here.
-FROM eclipse-temurin:21-jdk-jammy@sha256:d8f38a1b0dd10ea48bfdd161614157d29ef6154ca86371446dcd54cadcda8faf AS build
+FROM eclipse-temurin:21-jdk-jammy@sha256:22f88be5b263ffcbe2e2d70eeea13478a6010736146194f0bfb7f68d91d5bbf1 AS build
 WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
